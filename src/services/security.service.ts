@@ -223,15 +223,70 @@ const getDeviceInfo = () => {
   return { browser, os, device };
 };
 
+type ClientNetworkInfo = {
+  ip: string;
+  location: string;
+};
+
+const UNKNOWN_NETWORK: ClientNetworkInfo = {
+  ip: "Unknown",
+  location: "Unknown",
+};
+
+let networkInfoPromise: Promise<ClientNetworkInfo> | null = null;
+
+const fetchJson = async (url: string): Promise<any | null> => {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+};
+
+// The browser cannot read its public IP. Ask a lookup service at login time.
+const fetchClientNetworkInfo = async (): Promise<ClientNetworkInfo> => {
+  const data = await fetchJson("https://ipwho.is/");
+  if (data?.success && data.ip) {
+    const location = [data.city, data.region, data.country]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      ip: String(data.ip),
+      location: location || "Unknown",
+    };
+  }
+
+  const ipOnly = await fetchJson("https://api.ipify.org?format=json");
+  if (ipOnly?.ip) {
+    return { ip: String(ipOnly.ip), location: "Unknown" };
+  }
+
+  return UNKNOWN_NETWORK;
+};
+
+const getClientNetworkInfo = async (): Promise<ClientNetworkInfo> => {
+  if (!networkInfoPromise) {
+    networkInfoPromise = fetchClientNetworkInfo();
+  }
+  const info = await networkInfoPromise;
+  if (info.ip === "Unknown") {
+    networkInfoPromise = null;
+  }
+  return info;
+};
+
 export const logLoginActivity = async (
   userId: string,
   status: "success" | "failed" = "success",
 ): Promise<void> => {
   const { browser, os, device } = getDeviceInfo();
-
-  // TODO: Get real IP and location from a service like ipapi.co
-  const ip = "192.168.1.1"; // Placeholder
-  const location = "Unknown"; // Placeholder
+  const { ip, location } = await getClientNetworkInfo();
 
   await addDoc(getLoginActivityCollection(userId), {
     ip,
@@ -253,8 +308,7 @@ export const logLoginActivity = async (
 
 export const createSession = async (userId: string): Promise<string> => {
   const { browser, os, device } = getDeviceInfo();
-  const ip = "192.168.1.1"; // TODO: Get real IP
-  const location = "Unknown"; // TODO: Get real location
+  const { ip, location } = await getClientNetworkInfo();
 
   const docRef = await addDoc(getActiveSessionsCollection(userId), {
     device,
