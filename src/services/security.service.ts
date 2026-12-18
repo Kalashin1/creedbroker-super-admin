@@ -448,25 +448,35 @@ export const getGlobalSecuritySettings =
     if (snap.exists()) {
       return snap.data() as GlobalSecuritySettings;
     }
-    // Default fallback settings
-    return {
+
+    await setDoc(docRef, {
       require2FAForWithdrawals: true,
       sessionTimeoutMinutes: 30,
       maxFailedLoginAttempts: 5,
       minWithdrawalAmountUSD: 50,
       maintenanceMode: false,
-      updatedAt: new Date(),
-    };
+      updatedAt: serverTimestamp(),
+    });
+
+    const created = await getDoc(docRef);
+    if (!created.exists()) {
+      throw new Error("Global security settings could not be loaded from the database.");
+    }
+    return created.data() as GlobalSecuritySettings;
   };
 
 export const updateGlobalSecuritySettings = async (
   settings: Partial<GlobalSecuritySettings>,
 ) => {
   const docRef = doc(db, "appSettings", "security");
-  await updateDoc(docRef, {
-    ...settings,
-    updatedAt: serverTimestamp(),
-  });
+  await setDoc(
+    docRef,
+    {
+      ...settings,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
 };
 
 export const getSecurityAlerts = async (limitCount: number = 50) => {

@@ -1,5 +1,5 @@
 // src/components/admin/settings/AdminPersonalSettings.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { UserCog, Save, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { updateAdminPersonalSettings } from "../../../../services/admin.settings.service";
@@ -18,6 +18,10 @@ export const AdminPersonalSettings: React.FC<Props> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(initial);
+
+  useEffect(() => {
+    setForm(initial);
+  }, [initial]);
 
   const handleSave = async () => {
     setLoading(true);

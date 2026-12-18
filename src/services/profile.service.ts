@@ -2,7 +2,7 @@
 import {
   doc,
   getDoc,
-  updateDoc,
+  setDoc,
   collection,
   addDoc,
   query,
@@ -91,14 +91,28 @@ export const fetchAdminPreferences = async (
   if (snap.exists()) {
     return snap.data() as AdminPreferences;
   }
-  return {
+
+  const [personalSnap, prefsSnap] = await Promise.all([
+    getDoc(doc(db, "users", adminId, "settings", "adminPersonal")),
+    getDoc(doc(db, "users", adminId, "settings", "preferences")),
+  ]);
+  const personal = personalSnap.data() || {};
+  const prefs = prefsSnap.data() || {};
+
+  await setDoc(docRef, {
     emailNotifications: true,
     securityAlerts: true,
     kycAlerts: true,
     withdrawalAlerts: true,
-    timezone: "UTC",
-    language: "en",
-  };
+    timezone: personal.timezone || prefs.timezone || "UTC",
+    language: personal.language || prefs.language || "en",
+  });
+
+  const created = await getDoc(docRef);
+  if (!created.exists()) {
+    throw new Error("Admin preferences could not be loaded from the database.");
+  }
+  return created.data() as AdminPreferences;
 };
 
 /**
@@ -109,19 +123,5 @@ export const updateAdminPreferences = async (
   prefs: Partial<AdminPreferences>,
 ): Promise<void> => {
   const docRef = doc(db, "users", adminId, "preferences", "admin");
-  const snap = await getDoc(docRef);
-  if (snap.exists()) {
-    await updateDoc(docRef, prefs);
-  } else {
-    const { setDoc } = await import("firebase/firestore");
-    await setDoc(docRef, {
-      emailNotifications: true,
-      securityAlerts: true,
-      kycAlerts: true,
-      withdrawalAlerts: true,
-      timezone: "UTC",
-      language: "en",
-      ...prefs,
-    });
-  }
+  await setDoc(docRef, prefs, { merge: true });
 };

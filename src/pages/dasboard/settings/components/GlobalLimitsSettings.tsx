@@ -1,5 +1,5 @@
 // src/components/admin/settings/GlobalLimitsSettings.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { DollarSign, Save, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "react-toastify";
 import { updateGlobalSettings } from "../../../../services/admin.settings.service";
@@ -13,6 +13,10 @@ interface Props {
 export const GlobalLimitsSettings: React.FC<Props> = ({ initial, onSaved }) => {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(initial);
+
+  useEffect(() => {
+    setForm(initial);
+  }, [initial]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: Number(e.target.value) });

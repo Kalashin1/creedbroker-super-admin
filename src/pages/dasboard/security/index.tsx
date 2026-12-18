@@ -20,9 +20,11 @@ const AdminSecurity: React.FC = () => {
   const [pendingKYC, setPendingKYC] = useState<any[]>([]);
   const [blockedCount, setBlockedCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       const [settingsData, alertsData, kycData, blockedSnap] =
         await Promise.all([
@@ -43,6 +45,8 @@ const AdminSecurity: React.FC = () => {
       setBlockedCount(blockedSnap.size);
     } catch (err) {
       console.error(err);
+      setSettings(null);
+      setError("Failed to load security settings from the database");
       toast.error("Failed to load security data");
     } finally {
       setLoading(false);
@@ -53,7 +57,7 @@ const AdminSecurity: React.FC = () => {
     loadData();
   }, []);
 
-  if (loading || !settings) {
+  if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -63,6 +67,24 @@ const AdminSecurity: React.FC = () => {
           </p>
         </div>
       </div>
+    );
+  }
+
+  if (error || !settings) {
+    return (
+      <DashboardLayout>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+          <p className="text-sm text-slate-400">
+            {error || "Security settings are not available."}
+          </p>
+          <button
+            onClick={loadData}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800"
+          >
+            <RefreshCw className="h-4 w-4" /> Retry
+          </button>
+        </div>
+      </DashboardLayout>
     );
   }
 

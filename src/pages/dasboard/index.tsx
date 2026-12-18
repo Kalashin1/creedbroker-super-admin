@@ -59,14 +59,14 @@ const Home = () => {
         case "verify_kyc":
           if (
             window.confirm(
-              `Verify KYC for ${user.fullName}? This grants them full platform access.`,
+              `Approve ID, address, and tax verification for ${user.fullName}? This grants them full platform access.`,
             )
           ) {
             await updateUserKYC(user.id, "verified");
             await createNotification(user.id, {
               title: "KYC Verification Approved",
               message:
-                "Your identity has been successfully verified. You now have full access to all platform features.",
+                "Your ID, address, and tax verification have been approved. You now have full access to all platform features.",
               category: "account",
               type: "success",
               priority: "high",

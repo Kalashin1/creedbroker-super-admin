@@ -27,6 +27,8 @@ import { createNotification } from "../../../services/notification.service";
 import {
   updateUserStatus,
   updateUserKYC,
+  updateVerificationSection,
+  type VerificationSection,
 } from "../../../services/admin.service";
 import {
   adminVerifyEmail,
@@ -925,11 +927,114 @@ export const AdminAccountActionsModal: React.FC<Props> = ({
                 </p>
               </div>
 
+              {(
+                [
+                  {
+                    section: "identity" as VerificationSection,
+                    label: "ID Verification",
+                    status: user.verification?.identity?.status || "not_started",
+                  },
+                  {
+                    section: "location" as VerificationSection,
+                    label: "Address Verification",
+                    status: user.verification?.location?.status || "not_started",
+                  },
+                  {
+                    section: "tax" as VerificationSection,
+                    label: "Tax Verification",
+                    status: user.verification?.tax?.status || "not_started",
+                  },
+                ] as const
+              ).map((item) => (
+                <div
+                  key={item.section}
+                  className="rounded-xl border border-slate-800 bg-slate-950/50 p-3"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-white">{item.label}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      {item.status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => {
+                        const reason = prompt(
+                          `Reason for rejecting ${item.label} (shown to user):`,
+                        );
+                        if (reason === null) return;
+                        runAction(
+                          `${item.section}-rejected`,
+                          async () => {
+                            await updateVerificationSection(
+                              user.uid,
+                              item.section,
+                              "rejected",
+                            );
+                            await createNotification(user.uid, {
+                              title: `${item.label} rejected`,
+                              message: `Your ${item.label.toLowerCase()} was rejected. Reason: ${reason || "Not provided"}. Please resubmit.`,
+                              category: "account",
+                              type: "error",
+                              priority: "high",
+                              actionUrl: "/dashboard/kyc",
+                              sendEmail: true,
+                            });
+                          },
+                          `${item.label} rejected`,
+                        );
+                      }}
+                      disabled={
+                        isProcessing === `${item.section}-rejected` ||
+                        item.status === "rejected"
+                      }
+                      className="rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-xs font-semibold text-red-400 disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      onClick={() =>
+                        runAction(
+                          `${item.section}-verified`,
+                          async () => {
+                            const overall = await updateVerificationSection(
+                              user.uid,
+                              item.section,
+                              "verified",
+                            );
+                            await createNotification(user.uid, {
+                              title: `${item.label} approved`,
+                              message:
+                                overall === "verified"
+                                  ? `Your ${item.label.toLowerCase()} has been approved. All verification checks are complete and full access is unlocked.`
+                                  : `Your ${item.label.toLowerCase()} has been approved.`,
+                              category: "account",
+                              type: "success",
+                              priority: "high",
+                              actionUrl: "/dashboard/profile",
+                              sendEmail: true,
+                            });
+                          },
+                          `${item.label} approved`,
+                        )
+                      }
+                      disabled={
+                        isProcessing === `${item.section}-verified` ||
+                        item.status === "verified"
+                      }
+                      className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-400 disabled:opacity-50"
+                    >
+                      Approve
+                    </button>
+                  </div>
+                </div>
+              ))}
+
               <ActionButton
                 onClick={() => {
                   if (
                     !window.confirm(
-                      "Verify this user's KYC? They will gain full platform access.",
+                      "Approve ID, address, and tax verification? They will gain full platform access.",
                     )
                   )
                     return;
@@ -952,8 +1057,8 @@ export const AdminAccountActionsModal: React.FC<Props> = ({
                   );
                 }}
                 icon={CheckCircle2}
-                label="Verify KYC"
-                description="Approve the user's identity verification"
+                label="Approve all KYC"
+                description="Approve ID, address, and tax verification together"
                 color="emerald"
                 loadingKey="verifyKYC"
                 disabled={user.kycStatus === "verified"}
@@ -983,8 +1088,8 @@ export const AdminAccountActionsModal: React.FC<Props> = ({
                   );
                 }}
                 icon={XCircle}
-                label="Reject KYC"
-                description="Reject the user's identity verification"
+                label="Reject all KYC"
+                description="Reject ID, address, and tax verification together"
                 color="red"
                 loadingKey="rejectKYC"
                 disabled={

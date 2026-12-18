@@ -1,5 +1,5 @@
 // src/components/admin/security/GlobalSecuritySettings.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Settings, Loader2, Save } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {  type GlobalSecuritySettings as _GlobalSecuritySettings } from '../../../../types/security.types';
@@ -13,6 +13,10 @@ interface Props {
 export const GlobalSecuritySettings: React.FC<Props> = ({ initialSettings, onUpdated }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [settings, setSettings] = useState(initialSettings);
+
+  useEffect(() => {
+    setSettings(initialSettings);
+  }, [initialSettings]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

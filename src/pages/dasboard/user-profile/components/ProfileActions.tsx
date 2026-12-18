@@ -254,14 +254,14 @@ const ProfileActions: React.FC<Props> = ({ profile, onUpdated }) => {
             <ActionButton
               onClick={handleVerifyKYC}
               icon={CheckCircle2}
-              label="Verify KYC"
+              label="Approve all KYC"
               color="emerald"
               loadingKey="verify_kyc"
             />
             <ActionButton
               onClick={handleRejectKYC}
               icon={XCircle}
-              label="Reject KYC"
+              label="Reject all KYC"
               color="red"
               loadingKey="reject_kyc"
             />

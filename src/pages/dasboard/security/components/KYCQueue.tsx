@@ -169,8 +169,6 @@ export const KYCQueue: React.FC = () => {
           currentStatus={activeTab}
           onClose={() => setSelectedUser(null)}
           onReviewed={() => {
-            setSelectedUser(null);
-            // Refresh current tab
             getKYCUsers(activeTab).then(setUsers);
           }}
         />

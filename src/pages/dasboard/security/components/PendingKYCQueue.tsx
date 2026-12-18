@@ -113,7 +113,6 @@ export const PendingKYCQueue: React.FC<Props> = ({
           currentStatus="pending"
           onClose={() => setSelectedUser(null)}
           onReviewed={() => {
-            setSelectedUser(null);
             onReviewed();
           }}
         />

@@ -22,8 +22,12 @@ export interface VerificationData {
     status: VerificationStatus;
     documents?: { govIdUrl?: string; proofOfAddressUrl?: string };
   };
-  
-  tax: { status: VerificationStatus; tin?: string; country?: string };
+  tax: {
+    status: VerificationStatus;
+    tin?: string;
+    country?: string;
+    documentUrl?: string;
+  };
 }
 
 export interface UserProfile {

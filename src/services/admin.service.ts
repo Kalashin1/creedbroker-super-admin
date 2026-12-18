@@ -1,6 +1,7 @@
 // src/services/admin.service.ts
 import {
   collection,
+  getDoc,
   getDocs,
   doc,
   updateDoc,
@@ -15,6 +16,7 @@ import type {
   KYCStatus,
   UserRole,
 } from "../types/admin.types";
+import type { VerificationStatus } from "../types/user.types";
 
 const USERS_COLLECTION = "users";
 
@@ -73,18 +75,77 @@ export const updateUserStatus = async (
   });
 };
 
+export type VerificationSection = "identity" | "location" | "tax";
+
+const sectionStatusFromKyc = (
+  kycStatus: KYCStatus,
+): VerificationStatus => {
+  if (kycStatus === "verified") return "verified";
+  if (kycStatus === "rejected") return "rejected";
+  if (kycStatus === "pending") return "pending";
+  return "not_started";
+};
+
+export const deriveOverallKycStatus = (verification: {
+  identity?: { status?: string };
+  location?: { status?: string };
+  tax?: { status?: string };
+} | null | undefined): KYCStatus => {
+  const statuses = [
+    verification?.identity?.status || "not_started",
+    verification?.location?.status || "not_started",
+    verification?.tax?.status || "not_started",
+  ];
+
+  if (statuses.every((status) => status === "verified")) return "verified";
+  if (statuses.some((status) => status === "rejected")) return "rejected";
+  if (statuses.some((status) => status === "pending" || status === "verified")) {
+    return "pending";
+  }
+  return "none";
+};
+
 /**
- * Updates a user's KYC status.
+ * Updates a user's overall KYC status and all three verification sections.
  */
 export const updateUserKYC = async (
   userId: string,
   kycStatus: KYCStatus,
 ): Promise<void> => {
+  const sectionStatus = sectionStatusFromKyc(kycStatus);
   await updateDoc(doc(db, USERS_COLLECTION, userId), {
     kycStatus,
+    "verification.identity.status": sectionStatus,
+    "verification.location.status": sectionStatus,
+    "verification.tax.status": sectionStatus,
     kycUpdatedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+};
+
+/**
+ * Approves or rejects one verification section without changing the others.
+ * Overall kycStatus becomes verified only when ID, address, and tax are all verified.
+ */
+export const updateVerificationSection = async (
+  userId: string,
+  section: VerificationSection,
+  status: VerificationStatus,
+): Promise<KYCStatus> => {
+  const userRef = doc(db, USERS_COLLECTION, userId);
+  await updateDoc(userRef, {
+    [`verification.${section}.status`]: status,
+    kycUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const snap = await getDoc(userRef);
+  const overall = deriveOverallKycStatus(snap.data()?.verification);
+  await updateDoc(userRef, {
+    kycStatus: overall,
+    updatedAt: serverTimestamp(),
+  });
+  return overall;
 };
 
 /**
@@ -139,6 +200,9 @@ export const adminReactivateAccount = async (userId: string): Promise<void> => {
 export const adminResetKYC = async (userId: string): Promise<void> => {
   await updateDoc(doc(db, "users", userId), {
     kycStatus: "none",
+    "verification.identity.status": "not_started",
+    "verification.location.status": "not_started",
+    "verification.tax.status": "not_started",
     updatedAt: serverTimestamp(),
     adminUpdated: true,
     adminUpdatedAt: serverTimestamp(),

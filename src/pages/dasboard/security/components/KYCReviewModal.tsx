@@ -12,90 +12,186 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { updateUserKYC } from "../../../../services/admin.service";
+import {
+  updateUserKYC,
+  updateVerificationSection,
+  type VerificationSection,
+} from "../../../../services/admin.service";
 import { createNotification } from "../../../../services/notification.service";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../../../lib/firebase";
-import type { KycFilterStatus } from "../../../../services/security.service";
+import type { VerificationStatus } from "../../../../types/user.types";
 
 interface Props {
   user: { id: string; fullName: string; email: string };
-  currentStatus: KycFilterStatus;
+  currentStatus?: string;
   onClose: () => void;
   onReviewed: () => void;
 }
 
+const SECTION_COPY: Record<
+  VerificationSection,
+  { title: string; approved: string; rejected: string }
+> = {
+  identity: {
+    title: "ID Verification",
+    approved: "Your ID verification has been approved.",
+    rejected: "Your ID verification was rejected.",
+  },
+  location: {
+    title: "Address Verification",
+    approved: "Your address verification has been approved.",
+    rejected: "Your address verification was rejected.",
+  },
+  tax: {
+    title: "Tax Verification",
+    approved: "Your tax verification has been approved.",
+    rejected: "Your tax verification was rejected.",
+  },
+};
+
+const statusClasses: Record<string, string> = {
+  verified: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  pending: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  rejected: "bg-red-500/10 text-red-400 border-red-500/20",
+  not_started: "bg-slate-500/10 text-slate-400 border-slate-500/20",
+};
+
 export const KYCReviewModal: React.FC<Props> = ({
   user,
-  currentStatus,
   onClose,
   onReviewed,
 }) => {
   const [userData, setUserData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingKey, setProcessingKey] = useState<string | null>(null);
+
+  const loadUser = async () => {
+    const snap = await getDoc(doc(db, "users", user.id));
+    if (snap.exists()) setUserData(snap.data());
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchUser = async () => {
-      const snap = await getDoc(doc(db, "users", user.id));
-      if (snap.exists()) setUserData(snap.data());
-      setLoading(false);
-    };
-    fetchUser();
+    loadUser();
   }, [user.id]);
 
-  const handleAction = async (newStatus: "verified" | "rejected" | "none") => {
+  const notify = async (
+    title: string,
+    message: string,
+    type: "success" | "error" | "warning" | "info",
+  ) => {
+    await createNotification(user.id, {
+      title,
+      message,
+      category: "account",
+      type,
+      priority: "high",
+      actionUrl: "/dashboard/kyc",
+      sendEmail: true,
+    });
+  };
+
+  const handleSectionAction = async (
+    section: VerificationSection,
+    status: Extract<VerificationStatus, "verified" | "rejected">,
+  ) => {
     let reason = "";
-    if (newStatus === "rejected" || newStatus === "none") {
-      reason =
-        prompt("Reason for this action (shown to user):") ||
-        "Compliance review required";
+    if (status === "rejected") {
+      const entered = prompt("Reason for this rejection (shown to user):");
+      if (entered === null) return;
+      reason = entered || "Compliance review required";
     }
 
-    setIsProcessing(true);
+    setProcessingKey(`${section}-${status}`);
+    try {
+      const overall = await updateVerificationSection(user.id, section, status);
+      const copy = SECTION_COPY[section];
+      if (status === "verified") {
+        await notify(
+          `${copy.title} approved`,
+          overall === "verified"
+            ? `${copy.approved} All verification checks are complete and full access is unlocked.`
+            : copy.approved,
+          "success",
+        );
+      } else {
+        await notify(
+          `${copy.title} rejected`,
+          `${copy.rejected} Reason: ${reason}. Please resubmit the required information.`,
+          "error",
+        );
+      }
+      toast.success(`${copy.title} ${status}`);
+      await loadUser();
+      onReviewed();
+    } catch (err) {
+      toast.error(`Failed to update ${SECTION_COPY[section].title}`);
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
+  const handleOverallAction = async (newStatus: "verified" | "rejected" | "none") => {
+    let reason = "";
+    if (newStatus === "rejected" || newStatus === "none") {
+      const entered = prompt("Reason for this action (shown to user):");
+      if (entered === null) return;
+      reason = entered || "Compliance review required";
+    }
+
+    setProcessingKey(`all-${newStatus}`);
     try {
       await updateUserKYC(user.id, newStatus);
 
-      let title = "",
-        message = "",
-        type: any = "info";
       if (newStatus === "verified") {
-        title = "KYC Approved";
-        message =
-          "Your identity and tax information have been successfully verified. Full access unlocked.";
-        type = "success";
+        await notify(
+          "KYC Approved",
+          "Your ID, address, and tax verification have been approved. Full access unlocked.",
+          "success",
+        );
       } else if (newStatus === "rejected") {
-        title = "KYC Rejected";
-        message = `Your KYC was rejected. Reason: ${reason}. Please resubmit correct documents.`;
-        type = "error";
+        await notify(
+          "KYC Rejected",
+          `Your KYC was rejected. Reason: ${reason}. Please resubmit correct documents.`,
+          "error",
+        );
       } else {
-        title = "KYC Revoked";
-        message = `Your KYC verification has been revoked by an admin. Reason: ${reason}. Please resubmit.`;
-        type = "warning";
+        await notify(
+          "KYC Revoked",
+          `Your KYC verification has been revoked by an admin. Reason: ${reason}. Please resubmit.`,
+          "warning",
+        );
       }
 
-      await createNotification(user.id, {
-        title,
-        message,
-        category: "account",
-        type,
-        priority: "high",
-        actionUrl: "/dashboard/kyc",
-        sendEmail: true,
-      });
-
       toast.success(`User KYC updated to ${newStatus}`);
+      await loadUser();
       onReviewed();
     } catch (err) {
       toast.error("Failed to update KYC status");
     } finally {
-      setIsProcessing(false);
+      setProcessingKey(null);
     }
   };
 
   const v = userData?.verification || {};
   const docs = v.identity?.documents || {};
   const tax = v.tax || {};
+  const identityStatus = v.identity?.status || "not_started";
+  const locationStatus = v.location?.status || "not_started";
+  const taxStatus = v.tax?.status || "not_started";
+  const overallStatus = userData?.kycStatus || "none";
+  const busy = !!processingKey || loading;
+
+  const StatusBadge = ({ status }: { status: string }) => (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${
+        statusClasses[status] || statusClasses.not_started
+      }`}
+    >
+      {status.replace("_", " ")}
+    </span>
+  );
 
   const DocumentPreview = ({
     title,
@@ -125,6 +221,41 @@ export const KYCReviewModal: React.FC<Props> = ({
           <AlertTriangle className="h-3 w-3" /> Not provided
         </p>
       )}
+    </div>
+  );
+
+  const SectionActions = ({
+    section,
+    status,
+  }: {
+    section: VerificationSection;
+    status: string;
+  }) => (
+    <div className="mt-4 flex gap-2">
+      <button
+        onClick={() => handleSectionAction(section, "rejected")}
+        disabled={busy || status === "rejected"}
+        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
+      >
+        {processingKey === `${section}-rejected` ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <XCircle className="h-3.5 w-3.5" />
+        )}
+        Reject
+      </button>
+      <button
+        onClick={() => handleSectionAction(section, "verified")}
+        disabled={busy || status === "verified"}
+        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 py-2 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/25 disabled:opacity-50"
+      >
+        {processingKey === `${section}-verified` ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <CheckCircle2 className="h-3.5 w-3.5" />
+        )}
+        Approve
+      </button>
     </div>
   );
 
@@ -159,32 +290,48 @@ export const KYCReviewModal: React.FC<Props> = ({
             </div>
           ) : (
             <>
-              {/* Identity Documents */}
-              <div>
-                <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <IdCard className="h-4 w-4 text-violet-400" /> Identity
-                  Verification
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <DocumentPreview
-                    title="Government ID"
-                    url={docs.govIdUrl}
-                    icon={IdCard}
-                  />
-                  <DocumentPreview
-                    title="Proof of Address"
-                    url={docs.proofOfAddressUrl}
-                    icon={MapPin}
-                  />
-                </div>
+              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/50 px-4 py-3">
+                <p className="text-xs text-slate-400">Overall KYC status</p>
+                <StatusBadge status={overallStatus === "none" ? "not_started" : overallStatus} />
               </div>
 
-              {/* 🆕 TAX INFORMATION (Prominently Displayed) */}
-              <div>
-                <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <Receipt className="h-4 w-4 text-emerald-400" /> Tax
-                  Information
-                </h3>
+              <div className="rounded-xl border border-slate-800 bg-slate-950/30 p-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                    <IdCard className="h-4 w-4 text-violet-400" /> ID Verification
+                  </h3>
+                  <StatusBadge status={identityStatus} />
+                </div>
+                <DocumentPreview
+                  title="Government ID"
+                  url={docs.govIdUrl}
+                  icon={IdCard}
+                />
+                <SectionActions section="identity" status={identityStatus} />
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/30 p-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-cyan-400" /> Address Verification
+                  </h3>
+                  <StatusBadge status={locationStatus} />
+                </div>
+                <DocumentPreview
+                  title="Proof of Address"
+                  url={docs.proofOfAddressUrl}
+                  icon={MapPin}
+                />
+                <SectionActions section="location" status={locationStatus} />
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/30 p-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                    <Receipt className="h-4 w-4 text-emerald-400" /> Tax Verification
+                  </h3>
+                  <StatusBadge status={taxStatus} />
+                </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
                     <div>
@@ -223,51 +370,51 @@ export const KYCReviewModal: React.FC<Props> = ({
                     </div>
                   )}
                 </div>
+                <SectionActions section="tax" status={taxStatus} />
               </div>
             </>
           )}
         </div>
 
-        {/* Footer Actions */}
         <div className="sticky bottom-0 flex gap-3 border-t border-slate-800 bg-slate-900 px-6 py-4">
-          {currentStatus === "verified" ? (
+          {overallStatus === "verified" ? (
             <button
-              onClick={() => handleAction("none")}
-              disabled={isProcessing || loading}
+              onClick={() => handleOverallAction("none")}
+              disabled={busy}
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2.5 text-sm font-semibold text-amber-400 transition hover:bg-amber-500/20 disabled:opacity-50"
             >
-              {isProcessing ? (
+              {processingKey === "all-none" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <AlertTriangle className="h-4 w-4" />
               )}
-              Revoke KYC
+              Revoke all KYC
             </button>
           ) : (
             <>
               <button
-                onClick={() => handleAction("rejected")}
-                disabled={isProcessing || loading}
+                onClick={() => handleOverallAction("rejected")}
+                disabled={busy}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
               >
-                {isProcessing ? (
+                {processingKey === "all-rejected" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <XCircle className="h-4 w-4" />
                 )}
-                Reject KYC
+                Reject all
               </button>
               <button
-                onClick={() => handleAction("verified")}
-                disabled={isProcessing || loading}
+                onClick={() => handleOverallAction("verified")}
+                disabled={busy}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/20 transition hover:shadow-emerald-500/40 disabled:opacity-50"
               >
-                {isProcessing ? (
+                {processingKey === "all-verified" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                Approve KYC
+                Approve all
               </button>
             </>
           )}

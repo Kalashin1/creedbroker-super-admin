@@ -40,9 +40,16 @@ export const AdminPreferencesCard: React.FC<Props> = ({ adminId }) => {
 
   useEffect(() => {
     const load = async () => {
-      const data = await fetchAdminPreferences(adminId);
-      setPrefs(data);
-      setLoading(false);
+      try {
+        const data = await fetchAdminPreferences(adminId);
+        setPrefs(data);
+      } catch (err) {
+        console.error(err);
+        toast.error("Failed to load preferences");
+        setPrefs(null);
+      } finally {
+        setLoading(false);
+      }
     };
     load();
   }, [adminId]);
@@ -60,10 +67,20 @@ export const AdminPreferencesCard: React.FC<Props> = ({ adminId }) => {
     }
   };
 
-  if (loading || !prefs) {
+  if (loading) {
     return (
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
         <Loader2 className="h-6 w-6 animate-spin text-violet-400" />
+      </div>
+    );
+  }
+
+  if (!prefs) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+        <p className="text-sm text-slate-400">
+          Preferences could not be loaded from the database.
+        </p>
       </div>
     );
   }

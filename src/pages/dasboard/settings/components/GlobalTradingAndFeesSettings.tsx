@@ -1,5 +1,5 @@
 // src/components/admin/settings/GlobalTradingAndFeesSettings.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { TrendingUp, Percent, Save, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { updateGlobalSettings } from "../../../../services/admin.settings.service";
@@ -19,6 +19,11 @@ export const GlobalTradingAndFeesSettings: React.FC<Props> = ({
   const [loading, setLoading] = useState(false);
   const [tForm, setTForm] = useState(trading);
   const [fForm, setFForm] = useState(fees);
+
+  useEffect(() => {
+    setTForm(trading);
+    setFForm(fees);
+  }, [trading, fees]);
 
   const handleSave = async () => {
     setLoading(true);

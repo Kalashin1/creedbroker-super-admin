@@ -17,17 +17,31 @@ import {
   Loader2,
 } from "lucide-react";
 import { detectFileType, getDocumentUrl } from "../../../../utils/fileHelper";
-import type { UserProfile } from "../../../../types/user.types";
+import type { UserProfile, VerificationStatus } from "../../../../types/user.types";
+import {
+  updateVerificationSection,
+  type VerificationSection,
+} from "../../../../services/admin.service";
+import { createNotification } from "../../../../services/notification.service";
+import { toast } from "react-toastify";
 
 interface Props {
   profile: UserProfile;
+  onUpdated?: () => void;
 }
 
-const ProfileKYC: React.FC<Props> = ({ profile }) => {
+const SECTION_COPY: Record<VerificationSection, { title: string }> = {
+  identity: { title: "ID Verification" },
+  location: { title: "Address Verification" },
+  tax: { title: "Tax Verification" },
+};
+
+const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState("");
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
+  const [processingKey, setProcessingKey] = useState<string | null>(null);
 
   const v = profile.verification || {
     location: { status: "not_started" },
@@ -74,6 +88,84 @@ const ProfileKYC: React.FC<Props> = ({ profile }) => {
       </span>
     );
   };
+
+  const handleSectionAction = async (
+    section: VerificationSection,
+    status: Extract<VerificationStatus, "verified" | "rejected">,
+  ) => {
+    let reason = "";
+    if (status === "rejected") {
+      const entered = prompt("Reason for this rejection (shown to user):");
+      if (entered === null) return;
+      reason = entered || "Compliance review required";
+    }
+
+    setProcessingKey(`${section}-${status}`);
+    try {
+      const overall = await updateVerificationSection(
+        profile.uid,
+        section,
+        status,
+      );
+      const title = SECTION_COPY[section].title;
+      await createNotification(profile.uid, {
+        title:
+          status === "verified" ? `${title} approved` : `${title} rejected`,
+        message:
+          status === "verified"
+            ? overall === "verified"
+              ? `Your ${title.toLowerCase()} has been approved. All verification checks are complete and full access is unlocked.`
+              : `Your ${title.toLowerCase()} has been approved.`
+            : `Your ${title.toLowerCase()} was rejected. Reason: ${reason}. Please resubmit the required information.`,
+        category: "account",
+        type: status === "verified" ? "success" : "error",
+        priority: "high",
+        actionUrl: "/dashboard/kyc",
+        sendEmail: true,
+      });
+      toast.success(`${title} ${status}`);
+      onUpdated?.();
+    } catch (err) {
+      toast.error(`Failed to update ${SECTION_COPY[section].title}`);
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
+  const SectionActions = ({
+    section,
+    status,
+  }: {
+    section: VerificationSection;
+    status: string;
+  }) => (
+    <div className="mt-3 flex gap-2">
+      <button
+        onClick={() => handleSectionAction(section, "rejected")}
+        disabled={!!processingKey || status === "rejected"}
+        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
+      >
+        {processingKey === `${section}-rejected` ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <XCircle className="h-3.5 w-3.5" />
+        )}
+        Reject
+      </button>
+      <button
+        onClick={() => handleSectionAction(section, "verified")}
+        disabled={!!processingKey || status === "verified"}
+        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50"
+      >
+        {processingKey === `${section}-verified` ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <CheckCircle2 className="h-3.5 w-3.5" />
+        )}
+        Approve
+      </button>
+    </div>
+  );
 
   const handlePreview = (url: string, title: string) => {
     setImageLoading(true);
@@ -183,31 +275,50 @@ const ProfileKYC: React.FC<Props> = ({ profile }) => {
           </h3>
         </div>
 
-        {/* Identity Documents */}
+        {/* ID Verification */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-3">
             <IdCard className="h-4 w-4 text-slate-400" />
             <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              Identity Verification
+              ID Verification
             </h4>
             <div className="ml-auto">
               {getStatusBadge(v.identity?.status || "not_started")}
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <DocumentCard
-              title="Government ID"
-              icon={IdCard}
-              url={docs.govIdUrl}
-              status={v.identity?.status || "not_started"}
-            />
-            <DocumentCard
-              title="Proof of Address"
-              icon={MapPin}
-              url={docs.proofOfAddressUrl}
-              status={v.identity?.status || "not_started"}
-            />
+          <DocumentCard
+            title="Government ID"
+            icon={IdCard}
+            url={docs.govIdUrl}
+            status={v.identity?.status || "not_started"}
+          />
+          <SectionActions
+            section="identity"
+            status={v.identity?.status || "not_started"}
+          />
+        </div>
+
+        {/* Address Verification */}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <MapPin className="h-4 w-4 text-slate-400" />
+            <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              Address Verification
+            </h4>
+            <div className="ml-auto">
+              {getStatusBadge(v.location?.status || "not_started")}
+            </div>
           </div>
+          <DocumentCard
+            title="Proof of Address"
+            icon={MapPin}
+            url={docs.proofOfAddressUrl}
+            status={v.location?.status || "not_started"}
+          />
+          <SectionActions
+            section="location"
+            status={v.location?.status || "not_started"}
+          />
         </div>
 
         {/* Tax Information */}
@@ -215,7 +326,7 @@ const ProfileKYC: React.FC<Props> = ({ profile }) => {
           <div className="flex items-center gap-2 mb-3">
             <Receipt className="h-4 w-4 text-slate-400" />
             <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              Tax Information
+              Tax Verification
             </h4>
             <div className="ml-auto">
               {getStatusBadge(v.tax?.status || "not_started")}
@@ -240,16 +351,20 @@ const ProfileKYC: React.FC<Props> = ({ profile }) => {
                 </p>
               </div>
             </div>
-            {/* {tax.documentUrl && (
+            {tax.documentUrl && (
               <button
-                onClick={() => handlePreview(tax.documentUrl, "Tax Document")}
+                onClick={() => handlePreview(tax.documentUrl!, "Tax Document")}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
               >
                 <Eye className="h-3.5 w-3.5" />
                 View Tax Document
               </button>
-            )} */}
+            )}
           </div>
+          <SectionActions
+            section="tax"
+            status={v.tax?.status || "not_started"}
+          />
         </div>
       </div>
 

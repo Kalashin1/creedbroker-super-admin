@@ -30,10 +30,12 @@ const AdminSettings: React.FC = () => {
     useState<GlobalPlatformSettings | null>(null);
   const [adminSettings, setAdminSettings] = useState<AdminPrefs | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     if (!user) return;
     setLoading(true);
+    setError(null);
     try {
       const [global, personal] = await Promise.all([
         getGlobalSettings(),
@@ -43,6 +45,9 @@ const AdminSettings: React.FC = () => {
       setAdminSettings(personal);
     } catch (err) {
       console.error(err);
+      setGlobalSettings(null);
+      setAdminSettings(null);
+      setError("Failed to load settings from the database");
       toast.error("Failed to load settings");
     } finally {
       setLoading(false);
@@ -53,7 +58,7 @@ const AdminSettings: React.FC = () => {
     loadData();
   }, [user]);
 
-  if (loading || !globalSettings || !adminSettings) {
+  if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -61,6 +66,24 @@ const AdminSettings: React.FC = () => {
           <p className="text-sm text-slate-400">Loading settings...</p>
         </div>
       </div>
+    );
+  }
+
+  if (error || !globalSettings || !adminSettings) {
+    return (
+      <DashboardLayout>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+          <p className="text-sm text-slate-400">
+            {error || "Settings are not available."}
+          </p>
+          <button
+            onClick={loadData}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800"
+          >
+            <RefreshCw className="h-4 w-4" /> Retry
+          </button>
+        </div>
+      </DashboardLayout>
     );
   }
 

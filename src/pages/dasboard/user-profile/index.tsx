@@ -189,7 +189,9 @@ const UserProfilePage: React.FC = () => {
               </>
             )}
 
-            {activeTab === "kyc" && <ProfileKYC profile={profile} />}
+            {activeTab === "kyc" && (
+              <ProfileKYC profile={profile} onUpdated={loadData} />
+            )}
 
             {activeTab === "banks" && (
               <ProfileBankAccounts bankAccounts={bankAccounts} />
