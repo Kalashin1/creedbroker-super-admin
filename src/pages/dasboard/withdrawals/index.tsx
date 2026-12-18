@@ -3,12 +3,12 @@ import React, { useState, useEffect } from "react";
 import { ArrowUpFromLine, RefreshCw } from "lucide-react";
 import { toast } from "react-toastify";
 import { useAuth } from "../../../context/AuthContext";
-import {
-  fetchAllWithdrawals,
-  updateWithdrawalStatus,
-} from "../../../services/withdrawal.service";
+import { fetchAllWithdrawals } from "../../../services/withdrawal.service";
 import { createNotification } from "../../../services/notification.service";
-import { adminAdjustBalance } from "../../../services/adminUserProfile.service";
+import {
+  approvePendingWithdrawal,
+  rejectPendingWithdrawal,
+} from "../../../services/adminMoney.service";
 import WithdrawalStats from "./components/WithdrawalStats";
 import WithdrawalTable from "./components/WithdrawalTable";
 import WithdrawalDetailModal from "./components/WithdrawalDetailModal";
@@ -56,13 +56,7 @@ const Withdrawals: React.FC = () => {
       const withdrawal = withdrawals.find((w) => w.id === withdrawalId);
       if (!withdrawal) return;
 
-      // 1. Update withdrawal status
-      await updateWithdrawalStatus(withdrawalId, "approved");
-
-      // 2. Deduct user's balance (Note: In production, wrap in a Firestore Transaction)
-      await adminAdjustBalance(withdrawal.userId, {
-        usd: Math.max(0, (withdrawal.amount || 0) * -1),
-      });
+      await approvePendingWithdrawal(withdrawalId);
 
       // 3. Notify user
       await createNotification(withdrawal.userId, {
@@ -95,9 +89,10 @@ const Withdrawals: React.FC = () => {
       const withdrawal = withdrawals.find((w) => w.id === withdrawalId);
       if (!withdrawal) return;
 
-      await updateWithdrawalStatus(withdrawalId, "rejected", {
-        rejectionReason: reason || "No reason provided",
-      });
+      await rejectPendingWithdrawal(
+        withdrawalId,
+        reason || "No reason provided",
+      );
 
       await createNotification(withdrawal.userId, {
         title: "Withdrawal Rejected",

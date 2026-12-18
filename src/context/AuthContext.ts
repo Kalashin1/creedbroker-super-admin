@@ -9,10 +9,8 @@ import React, {
 } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "../lib/firebase";
-import { getUserProfile, ensureUserProfile } from "../services/user.service";
+import { getUserProfile } from "../services/user.service";
 import type { UserProfile } from "../types/user.types";
-// import { useNavigate } from "react-router-dom";
-import { SCREENS } from "../navigation/constants";
 import {
   checkSessionTimeout,
   updateSessionActivity,
@@ -35,56 +33,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   // const navigate = useNavigate();
 
-  const refreshProfile = useCallback(async () => {
-    if (
-      !user &&
-      !(
-        location.pathname.includes(SCREENS.LOGIN) ||
-        location.pathname.includes(SCREENS.REGISTER)
-      )
-    ) {
+  const loadProfile = useCallback(async (firebaseUser: User | null) => {
+    if (!firebaseUser) {
       setProfile(null);
-      location.replace(SCREENS.LOGIN);
       return;
-    } else if (user) {
-      try {
-        console.log("auth user", user);
-        // 🆕 Fetch profile, or auto-create if missing
-        let p = await getUserProfile(user.uid);
-        if (!p) {
-          console.log("Profile document missing, creating default...");
-          p = await ensureUserProfile(user.uid, user.email || "");
-        }
-        setProfile(p);
-      } catch (err) {
-        console.error("Failed to load profile:", err);
-        setProfile(null);
-      }
-    }
-  }, [user]);
-
-  useEffect(() => {
-    async function setUp() {
-      await refreshProfile();
     }
 
-    setUp();
-  }, [refreshProfile]);
+    try {
+      const p = await getUserProfile(firebaseUser.uid);
+      setProfile(p);
+    } catch (err) {
+      console.error("Failed to load profile:", err);
+      setProfile(null);
+    }
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    await loadProfile(auth.currentUser);
+  }, [loadProfile]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
-        await refreshProfile();
-      } else {
-        setProfile(null);
+        setLoading(true);
       }
+      await loadProfile(firebaseUser);
       setLoading(false);
     });
 
     return () => unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadProfile]);
 
   useEffect(() => {
     if (!user) return;

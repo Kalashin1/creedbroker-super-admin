@@ -12,8 +12,13 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 // 🆕 Import specific update functions instead of the generic one
-import { updateDepositStatus } from "../../../../services/deposit.service";
-import { updateWithdrawalStatus } from "../../../../services/withdrawal.service";
+import {
+  confirmPendingDeposit,
+  rejectPendingDeposit,
+  approvePendingWithdrawal,
+  rejectPendingWithdrawal,
+} from "../../../../services/adminMoney.service";
+import { createNotification } from "../../../../services/notification.service";
 import type {
   TransactionRecord,
   TransactionStatus,
@@ -90,19 +95,53 @@ export const AdminTransactionDetailModal: React.FC<Props> = ({
     setIsUpdating(true);
     try {
       if (transaction.type === "deposit") {
-        // Map unified status to deposit-specific status
-        const depositStatus =
-          newStatus === "completed" ? "confirmed" : "rejected";
-        await updateDepositStatus(transaction.id, depositStatus, {
-          rejectionReason,
-        });
+        if (newStatus === "completed") {
+          await confirmPendingDeposit(transaction.id);
+          await createNotification(transaction.userId, {
+            title: "Deposit Confirmed",
+            message: `Your deposit of ${transaction.amount} ${transaction.currency} has been confirmed and credited to your account.`,
+            category: "transaction",
+            type: "success",
+            priority: "high",
+            actionUrl: "/dashboard/wallets",
+            sendEmail: true,
+          });
+        } else {
+          await rejectPendingDeposit(transaction.id, rejectionReason);
+          await createNotification(transaction.userId, {
+            title: "Deposit Rejected",
+            message: `Your deposit of ${transaction.amount} ${transaction.currency} was rejected. Reason: ${rejectionReason}.`,
+            category: "transaction",
+            type: "error",
+            priority: "high",
+            actionUrl: "/dashboard/support",
+            sendEmail: true,
+          });
+        }
       } else if (transaction.type === "withdrawal") {
-        // Map unified status to withdrawal-specific status
-        const withdrawalStatus =
-          newStatus === "completed" ? "approved" : "rejected";
-        await updateWithdrawalStatus(transaction.id, withdrawalStatus, {
-          rejectionReason,
-        });
+        if (newStatus === "completed") {
+          await approvePendingWithdrawal(transaction.id);
+          await createNotification(transaction.userId, {
+            title: "Withdrawal Approved",
+            message: `Your withdrawal of $${transaction.amount.toLocaleString()} has been approved and is being processed.`,
+            category: "transaction",
+            type: "success",
+            priority: "high",
+            actionUrl: "/dashboard/withdraw",
+            sendEmail: true,
+          });
+        } else {
+          await rejectPendingWithdrawal(transaction.id, rejectionReason);
+          await createNotification(transaction.userId, {
+            title: "Withdrawal Rejected",
+            message: `Your withdrawal of $${transaction.amount.toLocaleString()} was rejected. Reason: ${rejectionReason}.`,
+            category: "transaction",
+            type: "error",
+            priority: "high",
+            actionUrl: "/dashboard/support",
+            sendEmail: true,
+          });
+        }
       }
 
       toast.success(`Transaction marked as ${newStatus}`);

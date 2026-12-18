@@ -8,6 +8,7 @@ import React, {
   useCallback,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { auth } from '../lib/firebase';
 import { useSettings } from './SettingsContext';
 import {
   subscribeToNotifications,
@@ -161,8 +162,9 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const sendNotification = useCallback(
     async (payload: CreateNotificationPayload): Promise<string> => {
-      if (!user) throw new Error('User not authenticated');
-      return createNotification(user.uid, payload);
+      const uid = user?.uid || auth.currentUser?.uid;
+      if (!uid) throw new Error('User not authenticated');
+      return createNotification(uid, payload);
     },
     [user]
   );

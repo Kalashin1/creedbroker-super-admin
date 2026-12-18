@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  runTransaction,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import type {
@@ -95,6 +96,129 @@ export const updateInvestmentStatus = async (
     statusUpdatedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     ...additionalData,
+  });
+};
+
+/**
+ * Adjusts an investment's profit manually (admin override).
+ */
+const creditUsdBalance = (
+  currentUsd: number,
+  amount: number,
+): number => {
+  const next = currentUsd + amount;
+  return Number.isFinite(next) ? next : currentUsd;
+};
+
+/**
+ * Completes an active investment and returns principal + profit to USD balance.
+ */
+export const completeInvestmentAndCredit = async (
+  userId: string,
+  investmentId: string,
+): Promise<{ amount: number; totalProfit: number }> => {
+  const investmentRef = doc(
+    db,
+    USERS_COLLECTION,
+    userId,
+    "investments",
+    investmentId,
+  );
+  const userRef = doc(db, USERS_COLLECTION, userId);
+
+  return runTransaction(db, async (tx) => {
+    const investmentSnap = await tx.get(investmentRef);
+    const userSnap = await tx.get(userRef);
+
+    if (!investmentSnap.exists()) {
+      throw new Error("Investment not found");
+    }
+    if (!userSnap.exists()) {
+      throw new Error("User not found");
+    }
+
+    const investment = investmentSnap.data();
+    if (investment.status !== "active") {
+      throw new Error("Only active investments can be completed");
+    }
+
+    const amount = Number(investment.amount || 0);
+    const totalProfit = Number(investment.totalProfit || 0);
+    const payout = amount + totalProfit;
+    const currentUsd = Number(userSnap.data()?.balance?.usd || 0);
+
+    tx.update(userRef, {
+      "balance.usd": creditUsdBalance(currentUsd, payout),
+      updatedAt: serverTimestamp(),
+      adminUpdated: true,
+      adminUpdatedAt: serverTimestamp(),
+    });
+    tx.update(investmentRef, {
+      status: "completed",
+      completedAt: new Date(),
+      statusUpdatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return { amount, totalProfit };
+  });
+};
+
+/**
+ * Cancels or rejects an investment and refunds the principal to USD balance.
+ */
+export const refundInvestmentAndClose = async (
+  userId: string,
+  investmentId: string,
+  status: Extract<InvestmentStatus, "cancelled" | "rejected">,
+): Promise<number> => {
+  const investmentRef = doc(
+    db,
+    USERS_COLLECTION,
+    userId,
+    "investments",
+    investmentId,
+  );
+  const userRef = doc(db, USERS_COLLECTION, userId);
+
+  return runTransaction(db, async (tx) => {
+    const investmentSnap = await tx.get(investmentRef);
+    const userSnap = await tx.get(userRef);
+
+    if (!investmentSnap.exists()) {
+      throw new Error("Investment not found");
+    }
+    if (!userSnap.exists()) {
+      throw new Error("User not found");
+    }
+
+    const investment = investmentSnap.data();
+    const allowedStatuses =
+      status === "rejected" ? ["pending"] : ["pending", "active"];
+    if (!allowedStatuses.includes(investment.status)) {
+      throw new Error(
+        status === "rejected"
+          ? "Only pending investments can be rejected"
+          : "Only pending or active investments can be cancelled",
+      );
+    }
+
+    const amount = Number(investment.amount || 0);
+    const currentUsd = Number(userSnap.data()?.balance?.usd || 0);
+
+    tx.update(userRef, {
+      "balance.usd": creditUsdBalance(currentUsd, amount),
+      updatedAt: serverTimestamp(),
+      adminUpdated: true,
+      adminUpdatedAt: serverTimestamp(),
+    });
+    tx.update(investmentRef, {
+      status,
+      statusUpdatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return amount;
   });
 };
 

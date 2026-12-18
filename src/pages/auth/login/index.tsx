@@ -37,8 +37,7 @@ import {
 } from "../components/";
 import { triggerSecurityAlert } from "../../../services/alert.service";
 import { signIn, AuthError } from "../../../services/auth.service";
-import { SCREENS } from "../../../navigation/constants";
-import { useNotifications } from "../../../context/NotificationContext";
+import { createNotification } from "../../../services/notification.service";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -56,7 +55,6 @@ type FormErrors = Partial<Record<keyof FormData, string>>;
 const Login: React.FC = () => {
   const navigate = useNavigate();
   // const location = useLocation();
-  const { sendNotification } = useNotifications();
   const redirectTo = "/dashboard";
   // || (location.state as any)?.from?.pathname
 
@@ -129,15 +127,19 @@ const Login: React.FC = () => {
         });
         await logLoginActivity(user.uid, "success");
         await createSession(user.uid);
-        await sendNotification({
-          title: "New Login Detected",
-          message: `You successfully signed in from a new device or browser.`,
-          category: "security",
-          type: "info",
-          priority: "normal",
-          actionUrl: "/dashboard/security",
-          sendEmail: false, // Set to true if you have email Cloud Functions set up
-        });
+        try {
+          await createNotification(user.uid, {
+            title: "New Login Detected",
+            message: `You successfully signed in from a new device or browser.`,
+            category: "security",
+            type: "info",
+            priority: "normal",
+            actionUrl: "/dashboard/security",
+            sendEmail: false, // Set to true if you have email Cloud Functions set up
+          });
+        } catch (notifyErr) {
+          console.warn("Failed to create login notification:", notifyErr);
+        }
 
         toast.success("Welcome back!");
         navigate(redirectTo, { replace: true });
@@ -505,16 +507,6 @@ const Login: React.FC = () => {
               <GitHubIcon />
             </SocialButton>
           </div>
-
-          <p className="mt-10 text-center text-sm text-slate-400">
-            Don't have an account?{" "}
-            <Link
-              to={SCREENS.REGISTER}
-              className="font-semibold text-emerald-400 hover:text-emerald-300 transition"
-            >
-              Create one
-            </Link>
-          </p>
 
           <p className="mt-6 text-center text-[11px] text-slate-600">
             By signing in, you agree to our Terms of Service and Privacy Policy.

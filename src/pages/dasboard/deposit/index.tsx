@@ -3,12 +3,12 @@ import React, { useState, useEffect } from "react";
 import { ArrowDownToLine, RefreshCw } from "lucide-react";
 import { toast } from "react-toastify";
 import { useAuth } from "../../../context/AuthContext";
-import {
-  fetchAllDeposits,
-  updateDepositStatus,
-} from "../../../services/deposit.service";
+import { fetchAllDeposits } from "../../../services/deposit.service";
 import { createNotification } from "../../../services/notification.service";
-import { adminAdjustBalance } from "../../../services/adminUserProfile.service";
+import {
+  confirmPendingDeposit,
+  rejectPendingDeposit,
+} from "../../../services/adminMoney.service";
 import { DepositStats } from "./components/DepositStats";
 import { DepositTable } from "./components/DepositTable";
 import { DepositDetailModal } from "./components/DepositDetailsModal";
@@ -63,23 +63,7 @@ const Deposits: React.FC = () => {
       const deposit = deposits.find((d) => d.id === depositId);
       if (!deposit) return;
 
-      // 1. Update deposit status
-      await updateDepositStatus(depositId, "confirmed");
-
-      // 2. Credit user's balance dynamically based on currency
-      const balanceUpdate: Record<string, number> = {};
-      const currencyKey = deposit.currency.toLowerCase() as
-        | "usd"
-        | "btc"
-        | "eth"
-        | "bnb"
-        | "sol";
-      if (["usd", "btc", "eth", "bnb", "sol"].includes(currencyKey)) {
-        balanceUpdate[currencyKey] = deposit.amount;
-      } else {
-        balanceUpdate.usd = deposit.amount; // Fallback to USD
-      }
-      await adminAdjustBalance(deposit.userId, balanceUpdate);
+      await confirmPendingDeposit(depositId);
 
       // 3. Notify user
       await createNotification(deposit.userId, {
@@ -112,9 +96,10 @@ const Deposits: React.FC = () => {
       const deposit = deposits.find((d) => d.id === depositId);
       if (!deposit) return;
 
-      await updateDepositStatus(depositId, "rejected", {
-        rejectionReason: reason || "No reason provided",
-      });
+      await rejectPendingDeposit(
+        depositId,
+        reason || "No reason provided",
+      );
 
       await createNotification(deposit.userId, {
         title: "Deposit Rejected",

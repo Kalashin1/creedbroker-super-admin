@@ -33,7 +33,7 @@ export const createUserProfile = async (
     email: payload.email,
     phone: payload.phone || "",
     country: payload.country || "",
-    role: "admin",
+    role: payload.isAdmin ? "admin" : "client",
     emailVerified: false,
     profileComplete: false,
     kycStatus: "none",
@@ -71,7 +71,7 @@ export const touchLastLogin = async (uid: string): Promise<void> => {
  */
 export const ensureUserProfile = async (
   uid: string,
-  email: string,
+  _email: string,
 ): Promise<UserProfile | null> => {
   const userRef = doc(db, USERS_COLLECTION, uid);
   const snapshot = await getDoc(userRef);
@@ -80,14 +80,7 @@ export const ensureUserProfile = async (
     return snapshot.data() as UserProfile;
   }
 
-  // Create minimal profile
-  await createUserProfile(uid, {
-    fullName: email.split("@")[0],
-    email,
-  });
-
-  const newSnapshot = await getDoc(userRef);
-  return newSnapshot.data() as UserProfile;
+  return null;
 };
 
 /**

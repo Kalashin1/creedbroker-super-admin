@@ -13,7 +13,7 @@ import {
   type User,
 } from "firebase/auth";
 import { auth } from "../lib/firebase";
-import { createUserProfile, touchLastLogin } from "./user.service";
+import { createUserProfile, getUserProfile, touchLastLogin } from "./user.service";
 import type { CreateUserPayload } from "../types/user.types";
 import { createSession, logLoginActivity } from "./security.service";
 
@@ -99,6 +99,15 @@ export const signIn = async (
   try {
     const { user } = await signInWithEmailAndPassword(auth, email, password);
 
+    const profile = await getUserProfile(user.uid);
+    if (!profile || profile.role !== "admin") {
+      await firebaseSignOut(auth);
+      throw new AuthError(
+        "This account is not authorized for admin access.",
+        "auth/not-admin",
+      );
+    }
+
      await logLoginActivity(user.uid, "success");
 
      // 🆕 Create session
@@ -112,6 +121,7 @@ export const signIn = async (
 
     return user;
   } catch (err) {
+    if (err instanceof AuthError) throw err;
     throw mapFirebaseError(err);
   }
 };

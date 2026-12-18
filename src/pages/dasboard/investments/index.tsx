@@ -6,6 +6,8 @@ import {
   fetchAllInvestments,
   updateInvestmentStatus,
   adjustInvestmentProfit,
+  completeInvestmentAndCredit,
+  refundInvestmentAndClose,
 } from "../../../services/adminInvestment.service";
 import { createNotification } from "../../../services/notification.service";
 import InvestmentCardView from "./components/InvestmentCardView";
@@ -109,16 +111,14 @@ const Investments: React.FC = () => {
               `Mark ${investment.packageName} as completed for ${investment.userName}?`,
             )
           ) {
-            await updateInvestmentStatus(
+            const payout = await completeInvestmentAndCredit(
               investment.userId,
               investment.id,
-              "completed",
-              { completedAt: new Date() },
             );
 
             await createNotification(investment.userId, {
               title: "Investment Matured",
-              message: `Your investment in ${investment.packageName} has matured. Principal + profit of $${(investment.amount + investment.totalProfit).toLocaleString()} has been returned to your balance.`,
+              message: `Your investment in ${investment.packageName} has matured. Principal + profit of $${(payout.amount + payout.totalProfit).toLocaleString()} has been returned to your balance.`,
               category: "investment",
               type: "success",
               priority: "high",
@@ -137,7 +137,7 @@ const Investments: React.FC = () => {
               `Cancel ${investment.packageName} for ${investment.userName}?`,
             )
           ) {
-            await updateInvestmentStatus(
+            await refundInvestmentAndClose(
               investment.userId,
               investment.id,
               "cancelled",
@@ -164,7 +164,7 @@ const Investments: React.FC = () => {
               `Reject ${investment.packageName} for ${investment.userName}?`,
             )
           ) {
-            await updateInvestmentStatus(
+            await refundInvestmentAndClose(
               investment.userId,
               investment.id,
               "rejected",
@@ -172,7 +172,7 @@ const Investments: React.FC = () => {
 
             await createNotification(investment.userId, {
               title: "Investment Rejected",
-              message: `Your investment in ${investment.packageName} was rejected. Please contact support for more information.`,
+              message: `Your investment in ${investment.packageName} was rejected and the invested amount has been refunded to your balance. Please contact support for more information.`,
               category: "investment",
               type: "error",
               priority: "high",

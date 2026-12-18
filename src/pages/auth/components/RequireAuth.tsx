@@ -2,6 +2,7 @@
 import React, { useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
+import { auth } from "../../../lib/firebase";
 import { TrendingUp } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────
@@ -43,12 +44,13 @@ const AuthLoadingScreen: React.FC = () => (
 const RequireAuth: React.FC<RequireAuthProps> = ({
   children,
   requireEmailVerification = false,
-  requiredRole,
+  requiredRole = "admin",
 }) => {
   // ✅ ALL HOOKS AT THE TOP — before any conditional logic
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const isAuthorizedAdmin = profile?.role === requiredRole;
 
   // Reload user to get fresh emailVerified state if needed
   useEffect(() => {
@@ -61,13 +63,23 @@ const RequireAuth: React.FC<RequireAuthProps> = ({
     }
   }, [user, requireEmailVerification, navigate]);
 
+  useEffect(() => {
+    if (!loading && user && profile && requiredRole && !isAuthorizedAdmin) {
+      void logout().finally(() => {
+        navigate("/login", { replace: true });
+      });
+    }
+  }, [loading, user, profile, requiredRole, isAuthorizedAdmin, logout, navigate]);
+
   // ✅ NOW do conditional rendering — after all hooks
   if (loading) {
     return <AuthLoadingScreen />;
   }
 
   if (!user) {
-    console.log("no user")
+    if (auth.currentUser) {
+      return <AuthLoadingScreen />;
+    }
     return (
       <Navigate
         to="/login"
@@ -81,8 +93,12 @@ const RequireAuth: React.FC<RequireAuthProps> = ({
     return <Navigate to="/verify-email" replace />;
   }
 
-  if (requiredRole && profile?.role !== requiredRole) {
-    return <Navigate to="/dashboard" replace />;
+  if (!profile) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (requiredRole && !isAuthorizedAdmin) {
+    return <Navigate to="/login" replace />;
   }
 
   return <>{children}</>;

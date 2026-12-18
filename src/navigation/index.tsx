@@ -1,5 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
-import CreateAccount from "../pages/auth/register";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import Login from "../pages/auth/login";
 import { SCREENS } from "./constants";
 import Home from "../pages/dasboard";
@@ -21,14 +20,14 @@ import AdminSupport from "../pages/dasboard/support";
 const router = createBrowserRouter([
   {
     index: true,
-    element: <CreateAccount />,
+    element: <Navigate to={SCREENS.LOGIN} replace />,
   },
   {
     element: <Login />,
     path: SCREENS.LOGIN,
   },
   {
-    element: <CreateAccount />,
+    element: <Navigate to={SCREENS.LOGIN} replace />,
     path: SCREENS.REGISTER,
   },
   {
