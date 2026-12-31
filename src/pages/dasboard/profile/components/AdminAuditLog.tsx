@@ -116,7 +116,7 @@ const actionConfig: Record<
   },
 };
 
-export const AdminAuditLog: React.FC<Props> = ({ adminId }) => {
+const AdminAuditLog: React.FC<Props> = ({ adminId }) => {
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -213,3 +213,4 @@ export const AdminAuditLog: React.FC<Props> = ({ adminId }) => {
     </div>
   );
 };
+export default AdminAuditLog;

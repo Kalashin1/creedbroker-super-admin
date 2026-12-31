@@ -24,6 +24,7 @@ import {
 } from "../../../../services/admin.service";
 import { createNotification } from "../../../../services/notification.service";
 import { toast } from "react-toastify";
+import { getSignedStoredFileUrl, isStoredFileReference } from "../../../../services/storage.service";
 
 interface Props {
   profile: UserProfile;
@@ -42,6 +43,7 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
+  const [previewFileType, setPreviewFileType] = useState<"image" | "pdf" | "other">("other");
 
   const v = profile.verification || {
     location: { status: "not_started" },
@@ -51,6 +53,10 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
 
   const docs = v.identity?.documents || {};
   const tax = v.tax || { status: "not_started", country: "", tin: "" };
+
+  React.useEffect(() => () => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const getStatusBadge = (status: string) => {
     const config: Record<
@@ -167,11 +173,37 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
     </div>
   );
 
-  const handlePreview = (url: string, title: string) => {
+  const handlePreview = async (url: string, title: string) => {
     setImageLoading(true);
     setImageError(false);
-    setPreviewUrl(getDocumentUrl(url)); // Add cache buster
-    setPreviewTitle(title);
+    try {
+      if (isStoredFileReference(url)) {
+        const signedUrl = await getSignedStoredFileUrl(url, "inline");
+        setPreviewUrl(signedUrl);
+        setPreviewFileType(detectFileType(signedUrl));
+      } else {
+        setPreviewUrl(getDocumentUrl(url));
+        setPreviewFileType(detectFileType(url));
+      }
+      setPreviewTitle(title);
+    } catch (error) {
+      console.error("Could not open KYC document:", error);
+      setImageError(true);
+      toast.error("Could not open this KYC document.");
+    }
+  };
+
+  const handleDownload = async (url: string) => {
+    const popup = window.open("about:blank", "_blank");
+    try {
+      const signedUrl = await getSignedStoredFileUrl(url, "attachment");
+      if (popup) popup.location.href = signedUrl;
+      else window.location.href = signedUrl;
+    } catch (error) {
+      popup?.close();
+      console.error("Could not download KYC document:", error);
+      toast.error("Could not download this KYC document.");
+    }
   };
 
   const DocumentCard = ({
@@ -203,7 +235,7 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
         {hasUrl ? (
           <div className="space-y-2">
             {/* Mini preview thumbnail for images */}
-            {fileType === "image" && (
+            {fileType === "image" && !isStoredFileReference(url) && (
               <div className="relative h-28 w-full overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
                 <img
                   src={getDocumentUrl(url)}
@@ -234,23 +266,35 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
                 <Eye className="h-3.5 w-3.5" />
                 Preview
               </button>
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center rounded-lg bg-slate-800/60 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-                title="Open in new tab"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href={url}
-                download
-                className="flex items-center justify-center rounded-lg bg-slate-800/60 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-                title="Download"
-              >
-                <Download className="h-3.5 w-3.5" />
-              </a>
+              {isStoredFileReference(url) ? (
+                <button
+                  onClick={() => void handleDownload(url)}
+                  className="flex items-center justify-center rounded-lg bg-slate-800/60 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                  title="Download"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center rounded-lg bg-slate-800/60 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                    title="Open in new tab"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                  <a
+                    href={url}
+                    download
+                    className="flex items-center justify-center rounded-lg bg-slate-800/60 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                    title="Download"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </a>
+                </>
+              )}
             </div>
           </div>
         ) : (
@@ -411,7 +455,7 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
 
             {/* Modal Content */}
             <div className="p-4 overflow-auto max-h-[calc(90vh-80px)]">
-              {detectFileType(previewUrl) === "image" ? (
+              {previewFileType === "image" ? (
                 <div className="relative flex items-center justify-center min-h-75">
                   {imageLoading && !imageError && (
                     <div className="absolute inset-0 flex items-center justify-center">
@@ -453,7 +497,7 @@ const ProfileKYC: React.FC<Props> = ({ profile, onUpdated }) => {
                     />
                   )}
                 </div>
-              ) : detectFileType(previewUrl) === "pdf" ? (
+              ) : previewFileType === "pdf" ? (
                 <iframe
                   src={previewUrl}
                   className="w-full h-[70vh] border-0 rounded-lg bg-white"

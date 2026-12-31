@@ -10,6 +10,7 @@ import React, {
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { getUserProfile } from "../services/user.service";
+import { clearMfaPending } from "../utils/mfaGate";
 import type { UserProfile } from "../types/user.types";
 import {
   checkSessionTimeout,
@@ -99,6 +100,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // 🆕 Logout function
   const logout = async () => {
     try {
+      clearMfaPending();
+      localStorage.removeItem("currentSessionId");
       await signOut(auth);
       setUser(null);
       setProfile(null);

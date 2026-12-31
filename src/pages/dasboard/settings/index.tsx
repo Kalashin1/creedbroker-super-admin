@@ -5,8 +5,6 @@ import {
   Loader2,
   RefreshCw,
   Globe,
-  Shield,
-  DollarSign,
   UserCog,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -18,6 +16,7 @@ import {
 import { GlobalLimitsSettings } from "./components/GlobalLimitsSettings";
 import { GlobalTradingAndFeesSettings } from "./components/GlobalTradingAndFeesSettings";
 import { AdminPersonalSettings } from "./components/AdminPersonalSettings";
+import { BlockchainNetworkSettings } from "./components/BlockchainNetworkSettings";
 import type {
   GlobalPlatformSettings,
   AdminPersonalSettings as AdminPrefs,
@@ -132,6 +131,10 @@ const AdminSettings: React.FC = () => {
           <GlobalTradingAndFeesSettings
             trading={globalSettings.trading}
             fees={globalSettings.fees}
+            onSaved={loadData}
+          />
+          <BlockchainNetworkSettings
+            initialMode={globalSettings.blockchainNetworkMode}
             onSaved={loadData}
           />
         </div>

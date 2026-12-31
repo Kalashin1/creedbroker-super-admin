@@ -15,7 +15,7 @@ import {
 import { auth } from "../lib/firebase";
 import { createUserProfile, getUserProfile, touchLastLogin } from "./user.service";
 import type { CreateUserPayload } from "../types/user.types";
-import { createSession, logLoginActivity } from "./security.service";
+import { clearMfaPending } from "../utils/mfaGate";
 
 // ─────────────────────────────────────────────────────────────
 // Error mapping
@@ -72,9 +72,13 @@ export const createAccount = async (
     // 2. Update display name on the auth user
     await firebaseUpdateProfile(user, { displayName: payload.fullName });
 
-    // 3. Create Firestore user document
-    const { ...profilePayload } = payload;
-    await createUserProfile(user.uid, profilePayload);
+    // 3. Create Firestore user document as an admin, regardless of email
+    await createUserProfile(user.uid, {
+      fullName: payload.fullName,
+      email: payload.email,
+      phone: payload.phone,
+      country: payload.country,
+    });
 
     // 4. Send email verification (non-blocking — don't fail signup if this errors)
     try {
@@ -108,12 +112,6 @@ export const signIn = async (
       );
     }
 
-     await logLoginActivity(user.uid, "success");
-
-     // 🆕 Create session
-     const sessionId = await createSession(user.uid);
-     localStorage.setItem("currentSessionId", sessionId);
-
      // Touch lastLoginAt in Firestore (fire-and-forget)
      touchLastLogin(user.uid).catch((err) =>
        console.warn("Failed to update lastLoginAt:", err),
@@ -131,6 +129,8 @@ export const signIn = async (
 // ─────────────────────────────────────────────────────────────
 export const signOut = async (): Promise<void> => {
   try {
+    clearMfaPending();
+    localStorage.removeItem("currentSessionId");
     await firebaseSignOut(auth);
   } catch (err) {
     throw mapFirebaseError(err);

@@ -24,6 +24,7 @@ import {
   inputClass,
 } from "../components";
 import { forgotPassword, AuthError } from "../../../services/auth.service";
+import { SCREENS } from "../../../navigation/constants";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -318,18 +319,13 @@ const ForgotPassword: React.FC = () => {
                       Wait a few minutes — email delivery can sometimes be
                       delayed.
                     </li>
-                    <li className="flex items-start gap-2">
-                      <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-slate-600" />
-                      If you used a social login (Google, Apple), password reset
-                      won't apply.
-                    </li>
                   </ul>
                 )}
               </div>
 
               {/* Back to login */}
               <Link
-                to="/auth/login"
+                to={SCREENS.LOGIN}
                 className="group flex w-full items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-6 py-3.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
               >
                 <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" />
@@ -343,7 +339,7 @@ const ForgotPassword: React.FC = () => {
             <>
               <div className="mt-8 text-center">
                 <Link
-                  to="/auth/login"
+                  to={SCREENS.LOGIN}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -352,15 +348,6 @@ const ForgotPassword: React.FC = () => {
                 </Link>
               </div>
 
-              <p className="mt-10 text-center text-sm text-slate-400">
-                Don't have an account?{" "}
-                <Link
-                  to="/auth/create-account"
-                  className="font-semibold text-emerald-400 hover:text-emerald-300 transition"
-                >
-                  Create one
-                </Link>
-              </p>
             </>
           )}
         </div>

@@ -209,6 +209,16 @@ export const adminUpdateUserProfile = async (
   });
 };
 
+export const setUserOtpBypass = async (
+  userId: string,
+  enabled: boolean,
+): Promise<void> => {
+  await adminUpdateUserProfile(userId, {
+    otpBypassEnabled: enabled,
+    otpBypassUpdatedAt: serverTimestamp(),
+  });
+};
+
 /**
  * Adjusts user balance (admin override).
  */

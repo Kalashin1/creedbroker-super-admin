@@ -28,6 +28,9 @@ export interface ChatMessage {
   createdAt: Timestamp | Date;
   // 🆕 Attachment fields
   attachmentType?: AttachmentType;
+  attachmentKey?: string;
+  /** Legacy hex payloads remain readable for messages created before R2. */
   attachmentData?: string; // Hex encoded string
   attachmentName?: string;
+  attachmentMimeType?: string;
 }

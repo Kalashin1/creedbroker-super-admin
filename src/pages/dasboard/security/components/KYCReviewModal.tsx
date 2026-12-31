@@ -21,6 +21,7 @@ import { createNotification } from "../../../../services/notification.service";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../../../lib/firebase";
 import type { VerificationStatus } from "../../../../types/user.types";
+import { getSignedStoredFileUrl, isStoredFileReference } from "../../../../services/storage.service";
 
 interface Props {
   user: { id: string; fullName: string; email: string };
@@ -65,6 +66,23 @@ export const KYCReviewModal: React.FC<Props> = ({
   const [userData, setUserData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
+
+  const openDocument = async (value: string) => {
+    if (!isStoredFileReference(value)) {
+      window.open(value, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const popup = window.open("about:blank", "_blank");
+    try {
+      const signedUrl = await getSignedStoredFileUrl(value, "inline");
+      if (popup) popup.location.href = signedUrl;
+      else window.location.href = signedUrl;
+    } catch (error) {
+      popup?.close();
+      console.error("Could not open KYC document:", error);
+      toast.error("Could not open this KYC document.");
+    }
+  };
 
   const loadUser = async () => {
     const snap = await getDoc(doc(db, "users", user.id));
@@ -208,14 +226,13 @@ export const KYCReviewModal: React.FC<Props> = ({
         <h4 className="text-sm font-semibold text-white">{title}</h4>
       </div>
       {url ? (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => void openDocument(url)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition"
         >
           View Document <ExternalLink className="h-3 w-3" />
-        </a>
+        </button>
       ) : (
         <p className="text-xs text-slate-500 italic flex items-center gap-1">
           <AlertTriangle className="h-3 w-3" /> Not provided

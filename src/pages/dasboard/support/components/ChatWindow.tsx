@@ -18,7 +18,8 @@ import {
   markMessagesAsRead,
   closeTicket,
 } from "../../../../services/support.service";
-import { fileToHexString, validateFile } from "../../../../utils/fileEncoder";
+import { validateFile } from "../../../../utils/fileEncoder";
+import { uploadFile } from "../../../../services/storage.service";
 import { AttachmentPreview } from "./AttachmentPreview"; // Adjust path to where you saved AttachmentPreview
 import type { ChatMessage, AttachmentType } from "../../../../types/support.types";
 import type { UserChatStatus } from "../../../../services/support.service";
@@ -115,7 +116,7 @@ export const ChatWindow: React.FC<Props> = ({
           return;
         }
         attachmentType = selectedFile.type.includes("pdf") ? "pdf" : "image";
-        attachmentData = await fileToHexString(selectedFile);
+        attachmentData = await uploadFile("chat", "", selectedFile, { ticketId: currentTicketId || user.userId });
         attachmentName = selectedFile.name;
         attachmentMimeType = selectedFile.type;
       }
@@ -256,8 +257,8 @@ export const ChatWindow: React.FC<Props> = ({
             const isAdmin = msg.senderType === "admin";
             const showDateSeparator =
               index === 0 ||
-              new Date(msg.createdAt).toDateString() !==
-                new Date(messages[index - 1].createdAt).toDateString();
+              new Date(msg.createdAt as Date).toDateString() !==
+                new Date(messages[index - 1].createdAt as Date).toDateString();
 
             return (
               <React.Fragment key={msg.id}>
@@ -265,7 +266,7 @@ export const ChatWindow: React.FC<Props> = ({
                   <div className="flex items-center justify-center my-4">
                     <div className="h-px flex-1 bg-slate-800" />
                     <span className="px-3 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                      {formatDateSeparator(msg.createdAt)}
+                      {formatDateSeparator(msg.createdAt as Date)}
                     </span>
                     <div className="h-px flex-1 bg-slate-800" />
                   </div>
@@ -300,9 +301,10 @@ export const ChatWindow: React.FC<Props> = ({
                         )}
                         
                         {/* 🎯 Render Attachment (Works for both Admin and User uploads) */}
-                        {msg.attachmentData && msg.attachmentType && (
+                        {(msg.attachmentKey || msg.attachmentData) && msg.attachmentType && (
                           <AttachmentPreview 
                             type={msg.attachmentType} 
+                            storageKey={msg.attachmentKey}
                             hexData={msg.attachmentData} 
                             fileName={msg.attachmentName || "attachment"} 
                             mimeType={msg.attachmentMimeType} 
@@ -312,7 +314,7 @@ export const ChatWindow: React.FC<Props> = ({
                       <div
                         className={`flex items-center gap-1 mt-1 text-[10px] ${isAdmin ? "text-slate-500" : "text-slate-500"}`}
                       >
-                        <span>{formatTime(msg.createdAt)}</span>
+                        <span>{formatTime(msg.createdAt as Date)}</span>
                         {isAdmin &&
                           (msg.read ? (
                             <CheckCheck className="h-3 w-3 text-emerald-500" />

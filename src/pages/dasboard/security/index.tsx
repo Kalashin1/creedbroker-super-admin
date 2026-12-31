@@ -1,6 +1,6 @@
 // src/pages/admin/Security.tsx
 import React, { useState, useEffect } from "react";
-import { Shield, Loader2, RefreshCw } from "lucide-react";
+import { Shield, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "react-toastify";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../../../lib/firebase";
@@ -13,6 +13,7 @@ import { SecurityStats } from "./components/SecurityStats";
 import { GlobalSecuritySettings } from "./components/GlobalSecuritySettings";
 import { PendingKYCQueue } from "./components/PendingKYCQueue";
 import DashboardLayout from "../components/Layout";
+import { adminResetAllClientKYC } from "../../../services/admin.service";
 
 const AdminSecurity: React.FC = () => {
   const [settings, setSettings] = useState<any>(null);
@@ -21,6 +22,7 @@ const AdminSecurity: React.FC = () => {
   const [blockedCount, setBlockedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [resettingKyc, setResettingKyc] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -50,6 +52,25 @@ const AdminSecurity: React.FC = () => {
       toast.error("Failed to load security data");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResetAllClientKyc = async () => {
+    const confirmed = window.confirm(
+      "Reset KYC for every client account? This clears KYC statuses and removes current ID, address, and selfie document references so users must upload new documents.",
+    );
+    if (!confirmed) return;
+
+    setResettingKyc(true);
+    try {
+      const count = await adminResetAllClientKYC();
+      toast.success(`Reset KYC for ${count} client account${count === 1 ? "" : "s"}.`);
+      await loadData();
+    } catch (err) {
+      console.error("Failed to reset client KYC:", err);
+      toast.error("Could not reset client KYC. Check your admin access and try again.");
+    } finally {
+      setResettingKyc(false);
     }
   };
 
@@ -106,12 +127,22 @@ const AdminSecurity: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            onClick={loadData}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800"
-          >
-            <RefreshCw className="h-4 w-4" /> Refresh Data
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleResetAllClientKyc}
+              disabled={resettingKyc}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-60"
+            >
+              {resettingKyc ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+              Reset Client KYC
+            </button>
+            <button
+              onClick={loadData}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800"
+            >
+              <RefreshCw className="h-4 w-4" /> Refresh Data
+            </button>
+          </div>
         </div>
 
         {/* Stats */}

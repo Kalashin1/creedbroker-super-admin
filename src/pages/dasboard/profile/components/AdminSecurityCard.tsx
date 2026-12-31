@@ -2,8 +2,6 @@
 import React, { useState } from "react";
 import { Shield, Key, Fingerprint, Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "react-toastify";
-import { updateDoc, doc, serverTimestamp } from "firebase/firestore";
-import { db } from "../../../../lib/firebase";
 import type { UserProfile } from "../../../../types/user.types";
 
 interface Props {
@@ -11,8 +9,7 @@ interface Props {
   onUpdated: () => void;
 }
 
-export const AdminSecurityCard: React.FC<Props> = ({ profile, onUpdated }) => {
-  const [isToggling, setIsToggling] = useState(false);
+export const AdminSecurityCard: React.FC<Props> = () => {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwords, setPasswords] = useState({
@@ -20,23 +17,6 @@ export const AdminSecurityCard: React.FC<Props> = ({ profile, onUpdated }) => {
     new: "",
     confirm: "",
   });
-
-  const handleToggle2FA = async () => {
-    setIsToggling(true);
-    try {
-      const newStatus = !profile.verification?.twoFactorEnabled;
-      await updateDoc(doc(db, "users", profile.uid), {
-        "verification.twoFactorEnabled": newStatus,
-        updatedAt: serverTimestamp(),
-      });
-      toast.success(`2FA ${newStatus ? "enabled" : "disabled"}`);
-      onUpdated();
-    } catch (err) {
-      toast.error("Failed to update 2FA");
-    } finally {
-      setIsToggling(false);
-    }
-  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,8 +58,6 @@ export const AdminSecurityCard: React.FC<Props> = ({ profile, onUpdated }) => {
     }
   };
 
-  const twoFactorEnabled = profile.verification?.twoFactorEnabled || false;
-
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 backdrop-blur">
       <div className="flex items-center gap-3 mb-6">
@@ -108,19 +86,9 @@ export const AdminSecurityCard: React.FC<Props> = ({ profile, onUpdated }) => {
               </p>
             </div>
           </div>
-          <button
-            onClick={handleToggle2FA}
-            disabled={isToggling}
-            className={`relative h-6 w-11 rounded-full transition ${twoFactorEnabled ? "bg-emerald-500" : "bg-slate-700"} disabled:opacity-50`}
-          >
-            {isToggling ? (
-              <Loader2 className="absolute top-0.5 left-3 h-5 w-5 animate-spin text-white" />
-            ) : (
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${twoFactorEnabled ? "left-5" : "left-0.5"}`}
-              />
-            )}
-          </button>
+          <span className="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-[11px] font-semibold text-slate-400">
+            Disabled
+          </span>
         </div>
 
         {/* Change Password */}

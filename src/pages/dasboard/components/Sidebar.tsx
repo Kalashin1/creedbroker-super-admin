@@ -16,6 +16,7 @@ import {
   Sparkles,
   Wallet,
   Bot,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext"; 
 import { signOut } from "../../../services/auth.service"; 
@@ -69,7 +70,6 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { label: "Packages", to: SCREENS.INVESTMENTS },
           { label: "Create Package", to: SCREENS.CREATE_INVESTMENT },
-          { label: "History", to: SCREENS.PREVIOUS_INVESTMENT },
         ],
       },
       { label: "Portfolio", icon: PieChart, to: SCREENS.PORTFOLIO },
@@ -114,8 +114,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
-  // { label: "Settings", icon: Settings, to: SCREENS.SETTINGS },
-  // { label: "Help & Support", icon: HelpCircle, to: SCREENS.SUPPORT },
+  { label: "Notifications", icon: Bell, to: SCREENS.NOTIFICATIONS },
 ];
 
 // ─────────────────────────────────────────────────────────────

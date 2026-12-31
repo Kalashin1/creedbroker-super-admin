@@ -100,6 +100,7 @@ export interface GlobalPlatformSettings {
   trading: GlobalTrading;
   kycAndSecurity: GlobalKYCAndSecurity;
   fees: GlobalFees;
+  blockchainNetworkMode?: "mainnet" | "testnet";
   maintenanceMode: boolean;
   updatedAt: Timestamp;
 }

@@ -2,6 +2,7 @@
 import {
   collection,
   getDocs,
+  getDoc,
   doc,
   updateDoc,
   serverTimestamp,
@@ -14,6 +15,7 @@ import type {
   AdminInvestment,
   InvestmentStatus,
 } from "../types/investment.types";
+import { assertInvestmentApprovalAllowed } from "./platformRules.service";
 
 const USERS_COLLECTION = "users";
 
@@ -90,6 +92,17 @@ export const updateInvestmentStatus = async (
     "investments",
     investmentId,
   );
+
+  if (status === "active") {
+    const snapshot = await getDoc(investmentRef);
+    if (!snapshot.exists()) {
+      throw new Error("Investment not found");
+    }
+    await assertInvestmentApprovalAllowed(
+      userId,
+      Number(snapshot.data()?.amount || 0),
+    );
+  }
 
   await updateDoc(investmentRef, {
     status,

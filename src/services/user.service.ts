@@ -13,7 +13,7 @@ const USERS_COLLECTION = "users";
 
 /**
  * Creates a new user profile in Firestore.
- * For admin-created accounts, sets admin flag.
+ * Accounts created from the admin app are always admins.
  */
 export const createUserProfile = async (
   uid: string,
@@ -22,7 +22,6 @@ export const createUserProfile = async (
     email: string;
     phone?: string;
     country?: string;
-    isAdmin?: boolean;
   },
 ): Promise<void> => {
   const userRef = doc(db, USERS_COLLECTION, uid);
@@ -33,7 +32,7 @@ export const createUserProfile = async (
     email: payload.email,
     phone: payload.phone || "",
     country: payload.country || "",
-    role: payload.isAdmin ? "admin" : "client",
+    role: "admin",
     emailVerified: false,
     profileComplete: false,
     kycStatus: "none",

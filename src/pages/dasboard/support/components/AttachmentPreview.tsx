@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FileText, Download, X, Image as ImageIcon } from "lucide-react";
 import {
   hexStringToBlob,
   detectMimeTypeFromHex,
 } from "../../../../utils/fileEncoder";
+import { downloadStoredFile } from "../../../../services/storage.service";
 
 interface Props {
   type: "image" | "pdf";
-  hexData: string;
+  hexData?: string;
+  storageKey?: string;
   fileName: string;
   mimeType?: string;
 }
@@ -15,14 +17,44 @@ interface Props {
 export const AttachmentPreview: React.FC<Props> = ({
   type,
   hexData,
+  storageKey,
   fileName,
   mimeType,
 }) => {
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(storageKey));
   const [error, setError] = useState(false);
+  const [storedBlobUrl, setStoredBlobUrl] = useState<string | null>(null);
 
-  const blobUrl = useMemo(() => {
+  useEffect(() => {
+    if (!storageKey) return;
+    let active = true;
+    let createdUrl: string | null = null;
+    setStoredBlobUrl(null);
+    setIsLoading(true);
+    setError(false);
+    downloadStoredFile(storageKey)
+      .then((blob) => {
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setStoredBlobUrl(createdUrl);
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        console.error("Failed to load stored attachment:", err);
+        if (active) {
+          setError(true);
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [storageKey]);
+
+  const legacyBlobUrl = useMemo(() => {
     try {
+      if (!hexData) return null;
       let finalMimeType = mimeType;
 
       // 🎯 FIX: If mimeType is missing from DB, detect it from the hex data
@@ -43,6 +75,16 @@ export const AttachmentPreview: React.FC<Props> = ({
       return null;
     }
   }, [hexData, type, mimeType]);
+
+  const blobUrl = storageKey ? storedBlobUrl : legacyBlobUrl;
+
+  useEffect(() => () => {
+    if (legacyBlobUrl) URL.revokeObjectURL(legacyBlobUrl);
+  }, [legacyBlobUrl]);
+
+  if (storageKey && isLoading) {
+    return <div className="mt-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-400">Loading attachment…</div>;
+  }
 
   if (error || !blobUrl) {
     return (

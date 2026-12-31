@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import Login from "../pages/auth/login";
+import CreateAccount from "../pages/auth/register";
+import ForgotPassword from "../pages/auth/forgot-password";
 import { SCREENS } from "./constants";
 import Home from "../pages/dasboard";
 import { RequireAuth } from "../pages/auth/components";
@@ -16,6 +18,8 @@ import AdminProfile from "../pages/dasboard/profile";
 import AdminSettings from "../pages/dasboard/settings";
 import AdminPaymentMethods from "../pages/dasboard/payment";
 import AdminSupport from "../pages/dasboard/support";
+import AdminNotifications from "../pages/dasboard/notifications";
+import AdminPortfolio from "../pages/dasboard/portfolio";
 
 const router = createBrowserRouter([
   {
@@ -27,7 +31,15 @@ const router = createBrowserRouter([
     path: SCREENS.LOGIN,
   },
   {
-    element: <Navigate to={SCREENS.LOGIN} replace />,
+    element: <ForgotPassword />,
+    path: SCREENS.FORGOT_PASSWORD,
+  },
+  {
+    element: <ForgotPassword />,
+    path: "/auth/forgot-password",
+  },
+  {
+    element: <CreateAccount />,
     path: SCREENS.REGISTER,
   },
   {
@@ -141,6 +153,22 @@ const router = createBrowserRouter([
       </RequireAuth>
     ),
     path: SCREENS.SUPPORT,
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AdminNotifications />
+      </RequireAuth>
+    ),
+    path: SCREENS.NOTIFICATIONS,
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AdminPortfolio />
+      </RequireAuth>
+    ),
+    path: SCREENS.PORTFOLIO,
   },
 ]);
 

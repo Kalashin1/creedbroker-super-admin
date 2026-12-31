@@ -41,6 +41,7 @@ const INITIAL_GLOBAL_SETTINGS = {
     withdrawalFeeFlatUSD: 5,
     withdrawalFeePercentage: 1,
   },
+  blockchainNetworkMode: "mainnet" as const,
   maintenanceMode: false,
 };
 

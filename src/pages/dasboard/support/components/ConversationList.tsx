@@ -71,7 +71,7 @@ export const ConversationList: React.FC<Props> = ({
                   {ticket.userName}
                 </p>
                 <span className="text-[10px] text-slate-500 shrink-0 ml-2">
-                  {formatTime(ticket.lastMessageAt)}
+                  {formatTime(ticket.lastMessageAt as Date)}
                 </span>
               </div>
 

@@ -1,5 +1,4 @@
 // src/types/adminProfile.types.ts
-import { Timestamp } from 'firebase/firestore';
 
 export type AdminAction =
   | 'kyc_approved'

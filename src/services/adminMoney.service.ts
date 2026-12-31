@@ -1,11 +1,13 @@
 import {
   doc,
+  getDoc,
   runTransaction,
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import type { DepositStatus } from "../types/deposit.types";
 import type { WithdrawalStatus } from "../types/transaction.types";
+import { assertWithdrawalApprovalAllowed } from "./platformRules.service";
 
 const BALANCE_KEYS = ["usd", "btc", "eth", "bnb", "sol"] as const;
 type BalanceKey = (typeof BALANCE_KEYS)[number];
@@ -95,6 +97,16 @@ export const approvePendingWithdrawal = async (
   withdrawalId: string,
 ): Promise<void> => {
   const withdrawalRef = doc(db, "withdrawals", withdrawalId);
+  const previewSnap = await getDoc(withdrawalRef);
+  if (!previewSnap.exists()) {
+    throw new Error("Withdrawal not found");
+  }
+  const preview = previewSnap.data();
+  await assertWithdrawalApprovalAllowed({
+    userId: preview.userId,
+    amount: Number(preview.amount || 0),
+    method: preview.method,
+  });
 
   await runTransaction(db, async (tx) => {
     const withdrawalSnap = await tx.get(withdrawalRef);

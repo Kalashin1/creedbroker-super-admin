@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { auth } from "../../../lib/firebase";
+import { isMfaPendingFor } from "../../../utils/mfaGate";
 import { TrendingUp } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────
@@ -87,6 +88,10 @@ const RequireAuth: React.FC<RequireAuthProps> = ({
         replace
       />
     );
+  }
+
+  if (isMfaPendingFor(user.uid)) {
+    return <Navigate to="/login" replace />;
   }
 
   if (requireEmailVerification && !user.emailVerified) {

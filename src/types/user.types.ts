@@ -22,6 +22,7 @@ export interface VerificationData {
     status: VerificationStatus;
     documents?: { govIdUrl?: string; proofOfAddressUrl?: string };
   };
+  twoFactorEnabled?: boolean;
   tax: {
     status: VerificationStatus;
     tin?: string;
@@ -59,6 +60,8 @@ export interface UserProfile {
 
   btcAddress: string;
   btcMnemonicEncrypted?: string;
+  btcTestnetAddress?: string;
+  btcTestnetMnemonicEncrypted?: string;
 
   ethAddress?: string;
   ethMnemonicEncrypted?: string;
@@ -77,6 +80,7 @@ export interface UserProfile {
   accountStatus: string;
 
   frozenWallets?: string[]; // Add this to the user side later.
+  otpBypassEnabled?: boolean;
 }
 
 export interface CreateUserPayload {

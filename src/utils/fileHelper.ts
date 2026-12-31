@@ -7,6 +7,14 @@
 export const detectFileType = (url: string): 'image' | 'pdf' | 'other' => {
   if (!url) return 'other';
 
+  try {
+    const contentType = new URL(url).searchParams.get('response-content-type')?.toLowerCase() || '';
+    if (contentType === 'application/pdf' || contentType.endsWith('+pdf')) return 'pdf';
+    if (contentType.startsWith('image/')) return 'image';
+  } catch {
+    // Continue with extension detection for relative and legacy URLs.
+  }
+
   // Strip query params and fragments before checking extension
   const cleanUrl = url.split('?')[0].split('#')[0].toLowerCase();
 
@@ -34,8 +42,7 @@ export const isPdfUrl = (url: string): boolean => {
 };
 
 /**
- * Generates a thumbnail-friendly URL for Supabase storage.
- * Adds a cache-busting param to ensure fresh loads.
+ * Adds a cache-busting parameter to legacy HTTP document URLs.
  */
 export const getDocumentUrl = (url: string): string => {
   if (!url) return '';

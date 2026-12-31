@@ -8,6 +8,8 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  writeBatch,
+  deleteField,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import type {
@@ -207,6 +209,39 @@ export const adminResetKYC = async (userId: string): Promise<void> => {
     adminUpdated: true,
     adminUpdatedAt: serverTimestamp(),
   });
+};
+
+/** Reset all client KYC statuses and remove stored document references. */
+export const adminResetAllClientKYC = async (): Promise<number> => {
+  const snapshot = await getDocs(collection(db, USERS_COLLECTION));
+  const clients = snapshot.docs.filter((userDoc) => {
+    const role = userDoc.data().role;
+    return role === "client" || !role;
+  });
+
+  for (let offset = 0; offset < clients.length; offset += 450) {
+    const batch = writeBatch(db);
+    clients.slice(offset, offset + 450).forEach((userDoc) => {
+      batch.update(userDoc.ref, {
+        kycStatus: "none",
+        "verification.identity.status": "not_started",
+        "verification.location.status": "not_started",
+        "verification.tax.status": "not_started",
+        "verification.identity.documents.govIdUrl": deleteField(),
+        "verification.identity.documents.idDocumentBackUrl": deleteField(),
+        "verification.identity.documents.govIdBackUrl": deleteField(),
+        "verification.identity.documents.proofOfAddressUrl": deleteField(),
+        "verification.identity.documents.selfieUrl": deleteField(),
+        kycUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        adminUpdated: true,
+        adminUpdatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  }
+
+  return clients.length;
 };
 
 /**

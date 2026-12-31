@@ -9,7 +9,8 @@ import type { UserProfile } from "../../../types/user.types";
 import { AdminProfileHeader } from "./components/AdminProfileHeader";
 import { AdminProfileForm } from "./components/AdminProfileForm";
 import { AdminSecurityCard } from "./components/AdminSecurityCard";
-import { AdminAuditLog } from "./components/AdminAuditLog";
+// @ts-ignore
+import  AdminAuditLog  from "./components/AdminAuditLog";
 import { AdminPreferencesCard } from "./components/AdminPreferences";
 import DashboardLayout from "../components/Layout";
 
@@ -24,7 +25,7 @@ const AdminProfile: React.FC = () => {
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
       if (snap.exists()) {
-        setProfile(snap.data() as UserProfile);
+        setProfile({ ...(snap.data() as UserProfile), uid: user.uid });
       }
     } catch (err) {
       console.error(err);

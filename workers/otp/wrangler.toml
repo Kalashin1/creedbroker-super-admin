@@ -1,0 +1,15 @@
+name = "creedmarket-admin-otp"
+main = "src/index.ts"
+compatibility_date = "2026-12-24"
+account_id = "ef4e837d837a74fcff34cfb81f993871"
+
+[vars]
+BREVO_SENDER_EMAIL = "evanrashadlackey@gmail.com"
+BREVO_SENDER_NAME = "CreedCapital"
+FIREBASE_API_KEY = "AIzaSyD8U2t510UuXISixHN6vLfAKhh-vlGlfLQ"
+FIREBASE_PROJECT_ID = "creedcapital-fbe89"
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:5174,http://localhost:4173,http://localhost:4174,https://creedcapital-admin.web.app,https://creedcapital-admin.firebaseapp.com,https://creedcapital-fbe89.web.app,https://creedcapital-fbe89.firebaseapp.com"
+GCS_BUCKET_NAME = "magga_chat_folder"
+GCS_SERVICE_ACCOUNT_EMAIL = "kinanee-samson@magga-417417.iam.gserviceaccount.com"
+
+# Set GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY as a Worker secret; do not add it here.

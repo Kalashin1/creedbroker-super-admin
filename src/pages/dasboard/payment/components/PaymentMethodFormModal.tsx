@@ -8,7 +8,6 @@ import {
   Building2,
   Bitcoin,
   Wallet,
-  Smartphone,
   Apple,
   Globe,
 } from "lucide-react";
@@ -206,6 +205,7 @@ export const PaymentMethodFormModal: React.FC<Props> = ({
         await updatePaymentMethod(method.id, payload);
         toast.success("Payment method updated");
       } else {
+        // @ts-ignore
         await createPaymentMethod(payload);
         toast.success("Payment method created");
       }

@@ -14,7 +14,6 @@ import {
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import type {
-  SupportTicket,
   ChatMessage,
   SenderType,
   AttachmentType,
@@ -100,6 +99,7 @@ export const subscribeToMessages = (
           read: data.read || false,
           // 🎯 These lines are required for the UI to see the attachments
           attachmentType: (data.attachmentType as AttachmentType) || null,
+          attachmentKey: data.attachmentKey || undefined,
           attachmentData: data.attachmentData || undefined,
           attachmentName: data.attachmentName || undefined,
           attachmentMimeType: data.attachmentMimeType || undefined,
@@ -144,7 +144,10 @@ export const sendFirstAdminMessage = async (
   // 🎯 FIX: Only add attachment fields if they are actually defined to prevent Firestore undefined errors
   if (attachmentData && attachmentType) {
     messagePayload.attachmentType = attachmentType;
-    messagePayload.attachmentData = attachmentData;
+    if (attachmentData.startsWith("gcs://")) messagePayload.attachmentKey = attachmentData.slice(6);
+    else if (attachmentData.startsWith("cld://")) messagePayload.attachmentKey = attachmentData.slice(6);
+    else if (attachmentData.startsWith("r2://")) messagePayload.attachmentKey = attachmentData.slice(5);
+    else messagePayload.attachmentData = attachmentData;
     if (attachmentName) messagePayload.attachmentName = attachmentName;
     if (attachmentMimeType) messagePayload.attachmentMimeType = attachmentMimeType;
   }
@@ -201,7 +204,10 @@ export const sendAdminMessage = async (
   // 🎯 FIX: Only add attachment fields if they are actually defined
   if (attachmentData && attachmentType) {
     messagePayload.attachmentType = attachmentType;
-    messagePayload.attachmentData = attachmentData;
+    if (attachmentData.startsWith("gcs://")) messagePayload.attachmentKey = attachmentData.slice(6);
+    else if (attachmentData.startsWith("cld://")) messagePayload.attachmentKey = attachmentData.slice(6);
+    else if (attachmentData.startsWith("r2://")) messagePayload.attachmentKey = attachmentData.slice(5);
+    else messagePayload.attachmentData = attachmentData;
     if (attachmentName) messagePayload.attachmentName = attachmentName;
     if (attachmentMimeType) messagePayload.attachmentMimeType = attachmentMimeType;
   }

@@ -16,7 +16,6 @@ import {
   Globe,
   Apple,
   ShoppingBag,
-  CheckCircle2,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {

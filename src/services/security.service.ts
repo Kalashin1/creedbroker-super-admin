@@ -12,6 +12,7 @@ import {
   orderBy,
   limit,
   serverTimestamp,
+  Timestamp,
   where,
   // where,
 } from "firebase/firestore";
@@ -103,10 +104,22 @@ export const updateSecuritySettings = async (
   settings: Partial<SecuritySettings>,
 ): Promise<void> => {
   const docRef = getSecuritySettingsDoc(userId);
-  await updateDoc(docRef, {
-    ...settings,
-    updatedAt: serverTimestamp(),
-  });
+  await setDoc(
+    docRef,
+    {
+      ...settings,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+};
+
+export const setTwoFactorEnabled = async (
+  userId: string,
+  enabled: boolean,
+): Promise<void> => {
+  await fetchSecuritySettings(userId);
+  await updateSecuritySettings(userId, { twoFactorEnabled: enabled });
 };
 
 // ═══════════════════════════════════════════════════════════
@@ -120,25 +133,44 @@ const generateOTP = (): string => {
 export const sendEmailOTP = async (
   userId: string,
   email: string,
-): Promise<void> => {
+): Promise<string> => {
   const code = generateOTP();
-  // const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+  const expiresAt = Timestamp.fromMillis(Date.now() + 10 * 60 * 1000);
 
-  // Store OTP in Firestore
   await setDoc(getEmailOTPDoc(userId), {
     code,
-    expiresAt: serverTimestamp(),
+    expiresAt,
     attempts: 0,
     verified: false,
     createdAt: serverTimestamp(),
   });
 
-  // TODO: Send email using your email service (SendGrid, Firebase Extensions, etc.)
-  // For now, log to console for testing
-  console.log(`🔐 Email OTP for ${email}: ${code}`);
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("You must be signed in to send a verification code");
+  }
 
-  // In production, use:
-  // await sendOTPEmail(email, code);
+  const idToken = await currentUser.getIdToken();
+  const otpApiBase = (import.meta.env.VITE_OTP_API_URL || "").replace(/\/$/, "");
+  const otpEndpoint = otpApiBase ? `${otpApiBase}/api/send-otp` : "/api/send-otp";
+  const response = await fetch(otpEndpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    email?: string;
+  };
+  if (!response.ok) {
+    throw new Error(data.error || "Failed to send verification email");
+  }
+
+  return data.email || email;
 };
 
 export const verifyEmailOTP = async (
@@ -154,9 +186,8 @@ export const verifyEmailOTP = async (
 
   const data = snapshot.data() as EmailOTP;
 
-  // Check if expired (10 minutes)
   const now = new Date();
-  const expiresAt = data.expiresAt.toDate();
+  const expiresAt = data.expiresAt?.toDate?.() ?? new Date(0);
   if (now > expiresAt) {
     throw new Error("OTP expired");
   }

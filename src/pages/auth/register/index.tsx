@@ -28,7 +28,7 @@ import {
   GitHubIcon,
   inputClass,
 } from "../components/";
-import { createAccount, AuthError } from "../../../services/auth.service";
+import { createAccount, signOut, AuthError } from "../../../services/auth.service";
 import { SCREENS } from "../../../navigation/constants";
 
 // ─────────────────────────────────────────────────────────────
@@ -189,8 +189,9 @@ const CreateAccount: React.FC = () => {
        password: formData.password,
      });
 
-     toast.success("Account created! Please verify your email.");
-     navigate(SCREENS.DASHBOARD);
+     await signOut();
+     toast.success("Admin account created. Sign in to continue.");
+     navigate(SCREENS.LOGIN);
    } catch (err) {
      if (err instanceof AuthError) {
        // Map specific errors to inline field errors where appropriate

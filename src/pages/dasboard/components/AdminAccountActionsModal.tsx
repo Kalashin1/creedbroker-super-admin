@@ -39,7 +39,7 @@ import {
 import { createAdminTopUpDeposit } from "../../../services/deposit.service";
 import { decryptMnemonic } from "../../../utils/encryption";
 import type { UserProfile } from "../../../types/user.types";
-import { adminAdjustBalance } from "../../../services/adminUserProfile.service";
+import { adminAdjustBalance, setUserOtpBypass } from "../../../services/adminUserProfile.service";
 
 interface Props {
   user: UserProfile;
@@ -53,6 +53,7 @@ type Tab =
   | "profile"
   | "kyc"
   | "balance"
+  | "security"
   | "recovery"
   | "danger";
 
@@ -275,6 +276,7 @@ export const AdminAccountActionsModal: React.FC<Props> = ({
     { id: "profile", label: "Profile", icon: UserCheck },
     { id: "kyc", label: "KYC", icon: FileCheck },
     { id: "balance", label: "Balance", icon: DollarSign },
+    { id: "security", label: "Security", icon: Shield },
     { id: "recovery", label: "Recovery", icon: Key },
     { id: "danger", label: "Danger", icon: AlertTriangle },
   ];
@@ -348,6 +350,37 @@ export const AdminAccountActionsModal: React.FC<Props> = ({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 custom-scroll">
+          {activeTab === "security" && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+                <p className="text-sm font-semibold text-white">OTP bypass</p>
+                <p className="mt-1 text-xs text-slate-400">When enabled, this user skips OTP prompts for login and OTP-gated user actions such as withdrawals.</p>
+              </div>
+              <ActionButton
+                onClick={() => {
+                  const enabled = !user.otpBypassEnabled;
+                  if (!window.confirm(`${enabled ? "Enable" : "Disable"} OTP bypass for ${user.fullName}?`)) return;
+                  runAction("otpBypass", async () => {
+                    await setUserOtpBypass(user.uid, enabled);
+                    await createNotification(user.uid, {
+                      title: enabled ? "OTP Bypass Enabled" : "OTP Bypass Disabled",
+                      message: enabled
+                        ? "An administrator enabled OTP bypass for your account. OTP prompts will be skipped."
+                        : "An administrator disabled OTP bypass. OTP prompts will apply based on your security settings.",
+                      category: "security",
+                      type: "info",
+                      priority: "high",
+                    });
+                  }, `OTP bypass ${enabled ? "enabled" : "disabled"}`);
+                }}
+                icon={Shield}
+                label={user.otpBypassEnabled ? "Disable OTP bypass" : "Enable OTP bypass"}
+                description={user.otpBypassEnabled ? "OTP prompts are currently skipped for this user." : "Skip OTP prompts for this user."}
+                color={user.otpBypassEnabled ? "red" : "amber"}
+                loadingKey="otpBypass"
+              />
+            </div>
+          )}
           {/* ─── BALANCE TAB ─── */}
           {activeTab === "balance" && (
             <div className="space-y-4">
